@@ -1,14 +1,10 @@
-// Sharing settings. Leave firebase as null to keep entries on each phone only.
-// To share one list between phones, paste your Firebase web app config here (see README.md).
-// The secret family code is NOT stored here. You type it into the app once on each phone (Tools > Family code).
 window.APP_CONFIG = {
-  firebase: null
-  /* Example:
   firebase: {
-    apiKey: "...",
-    authDomain: "your-project.firebaseapp.com",
-    projectId: "your-project",
-    appId: "..."
+    apiKey: "AIzaSyA5g4zP4rVk_fSc5xOPYE94Z8xHO44evc4",
+    authDomain: "envelopes-a283e.firebaseapp.com",
+    projectId: "envelopes-a283e",
+    storageBucket: "envelopes-a283e.firebasestorage.app",
+    messagingSenderId: "1032652768546",
+    appId: "1:1032652768546:web:ecf728d7c966f6b64b517b"
   }
-  */
 };
