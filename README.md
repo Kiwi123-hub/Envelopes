@@ -1,1 +1,44 @@
-# Envelopes
+# Cash envelopes: standalone app
+
+Files: index.html (the app), config.js (your settings), manifest.json, sw.js, icon-192.png, icon-512.png.
+You can edit index.html or config.js in any text editor. Budgets can also be changed inside the app (Tools > Edit budgets).
+
+## Step 1. Put it online (GitHub Pages, free)
+1. Create a free account at github.com and make a new public repository, for example `envelopes`.
+2. Upload all six files to the repository (Add file > Upload files).
+3. Settings > Pages > Source: "Deploy from a branch", Branch: main, folder: / (root). Save.
+4. After a minute your app is at https://YOUR-NAME.github.io/envelopes/
+   (Netlify Drop at app.netlify.com/drop also works: drag the folder in.)
+
+At this point the app already works, and entries are saved on each phone separately.
+
+## Step 2. Install it on each phone
+- iPhone: open the link in Safari > Share > Add to Home Screen.
+- Android: open in Chrome > menu > Install app / Add to Home screen.
+
+## Step 3 (optional). Share one list between you and Assel
+1. Go to console.firebase.google.com > Add project (any name, turn Analytics off).
+2. Build > Firestore Database > Create database > production mode, any region.
+3. In Firestore > Rules, paste this and Publish:
+
+   rules_version = '2';
+   service cloud.firestore {
+     match /databases/{database}/documents {
+       match /boards/{code}/{col}/{id} {
+         allow read, write: if true;
+       }
+     }
+   }
+
+   Nobody can list the boards, so the long secret code in config.js acts as the password.
+4. Project settings (gear) > General > Your apps > Web (</>) > register app. Copy the firebaseConfig values.
+5. Open config.js, paste them into `firebase: { ... }`, and set boardCode to a long random phrase.
+   Both phones must use the same boardCode. Upload the changed config.js to GitHub.
+6. Reopen the app on both phones. The first one to open it can use Tools > "Move device entries to shared" if it shows.
+
+## Getting data out
+Tools > "Download all entries" gives an Excel-readable CSV. Send it to Claude to update the workbook.
+
+## Notes
+- Anyone who knows your boardCode can read and write your entries. Do not post it.
+- If you change the app, bump the cache name in sw.js (envelopes-v1 to envelopes-v2) so phones pick up the update.
