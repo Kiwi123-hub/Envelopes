@@ -30,15 +30,16 @@ At this point the app already works, and entries are saved on each phone separat
      }
    }
 
-   Nobody can list the boards, so the long secret code in config.js acts as the password.
+   Nobody can list the boards, so the long secret family code acts as the password.
 4. Project settings (gear) > General > Your apps > Web (</>) > register app. Copy the firebaseConfig values.
-5. Open config.js, paste them into `firebase: { ... }`, and set boardCode to a long random phrase.
-   Both phones must use the same boardCode. Upload the changed config.js to GitHub.
-6. Reopen the app on both phones. The first one to open it can use Tools > "Move device entries to shared" if it shows.
+5. Open config.js and paste the values into `firebase: { ... }`. Upload the changed config.js to GitHub.
+6. Open the app on each phone, go to Tools > Family code, type the SAME long secret code on both phones and press Save code.
+   The code is never put in GitHub. Do not write it in any file in the repository.
+7. The first phone can use Tools > "Move device entries to shared" if it shows.
 
 ## Getting data out
 Tools > "Download all entries" gives an Excel-readable CSV. Send it to Claude to update the workbook.
 
 ## Notes
-- Anyone who knows your boardCode can read and write your entries. Do not post it.
+- Anyone who knows your family code can read and write your entries. Never put it in a file on GitHub. The repository is public, so your budget amounts and Firebase settings are visible to anyone who finds it.
 - If you change the app, bump the cache name in sw.js (envelopes-v1 to envelopes-v2) so phones pick up the update.

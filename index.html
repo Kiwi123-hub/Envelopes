@@ -241,6 +241,10 @@ textarea{width:100%;padding:10px 12px;border-radius:14px;border:2px solid transp
       <textarea id="copyText" rows="6" readonly></textarea>
     </div>
     <div id="budgetPanel" class="bgrid" hidden></div>
+    <div class="field">
+      <label for="codeIn">Family code (type the same code on every phone; it is not stored on GitHub)</label>
+      <div class="btns"><input id="codeIn" type="text" autocomplete="off" placeholder="Paste your family code" style="flex:1;min-width:200px"><button type="button" class="ghost" id="codeSave">Save code</button></div>
+    </div>
     <p class="hintline">Columns match the Expenditures tab: Date, Category, Description, Amount (XCD), two blanks for the USD and KZT formulas, Time, Notes. USD entries convert at 1 USD = 2.7169 XCD.</p>
   </div>
 </section>
@@ -660,12 +664,17 @@ $('shareLocal').addEventListener('click', async () => {
   } catch (e) { setStatus("Couldn't move them yet. Try again in a moment."); }
 });
 
+function boardCode(){
+  let c = '';
+  try { c = (localStorage.getItem('board-code') || '').trim(); } catch (e) {}
+  return c;
+}
 async function makeFirebase(cfg){
   const V = '10.12.2', base = 'https://www.gstatic.com/firebasejs/'+V+'/';
   const {initializeApp} = await import(base+'firebase-app.js');
   const fs = await import(base+'firebase-firestore.js');
   const store = fs.getFirestore(initializeApp(cfg.firebase));
-  const code = String(cfg.boardCode || 'family');
+  const code = boardCode();
   return {
     collection: n => ({ onSnapshot: (ok, er) => fs.onSnapshot(fs.collection(store,'boards',code,n), snap => ok({docs: snap.docs.map(d => ({id:d.id, data:() => d.data()}))}), er) }),
     doc: p => { const [c,i] = p.split('/'); const ref = fs.doc(store,'boards',code,c,i); return { set: o => fs.setDoc(ref,o), delete: () => fs.deleteDoc(ref) }; }
@@ -673,17 +682,28 @@ async function makeFirebase(cfg){
 }
 async function getDb(){
   const cfg = window.APP_CONFIG || {};
-  if (cfg.firebase && cfg.firebase.projectId) return makeFirebase(cfg);
+  if (cfg.firebase && cfg.firebase.projectId){
+    if (boardCode().length < 12){ setStatus('Sharing is ready. Open Tools, type your family code and press Save to turn it on.', null, true); return null; }
+    return makeFirebase(cfg);
+  }
   const api = window.claude;
   if (api && typeof api.use === 'function') return api.use('db');
   return null;
 }
+$('codeIn').value = boardCode();
+$('codeSave').addEventListener('click', () => {
+  const v = $('codeIn').value.trim();
+  if (v.length < 12){ setStatus('Use a longer code, at least 12 characters.'); return; }
+  try { localStorage.setItem('board-code', v); } catch (e) {}
+  setStatus('Code saved. Reloading to connect.');
+  setTimeout(() => location.reload(), 700);
+});
 function connect(){
   const offline = () => setStatus('Saving is on this device only right now. Entries stay here until sharing connects.', null, true);
   const t = setTimeout(offline, 10000);
   getDb().then(d => {
     clearTimeout(t);
-    if (!d){ offline(); return; }
+    if (!d){ if ($('status').hidden) offline(); return; }
     db = d;
     const s = $('status'); if (s.textContent.startsWith('Saving is on this device')) clearStatus();
     d.collection('entries').onSnapshot(snap => {
