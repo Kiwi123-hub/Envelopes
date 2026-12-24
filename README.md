@@ -35,11 +35,14 @@ At this point the app already works, and entries are saved on each phone separat
 5. Open config.js and paste the values into `firebase: { ... }`. Upload the changed config.js to GitHub.
 6. Open the app on each phone, go to Tools > Family code, type the SAME long secret code on both phones and press Save code.
    The code is never put in GitHub. Do not write it in any file in the repository.
-7. The first phone can use Tools > "Move device entries to shared" if it shows.
+7. The first phone can use Tools > "Send waiting entries now" if it shows (entries also send by themselves when you are online).
 
 ## Getting data out
 Tools > "Download all entries" gives an Excel-readable CSV. Send it to Claude to update the workbook.
 
 ## Notes
 - Anyone who knows your family code can read and write your entries. Never put it in a file on GitHub. The repository is public, so your budget amounts and Firebase settings are visible to anyone who finds it.
-- If you change the app, bump the cache name in sw.js (envelopes-v1 to envelopes-v2) so phones pick up the update.
+- If you change the app, bump the cache name in sw.js (envelopes-v2 to envelopes-v3) so phones pick up the update.
+
+## Offline
+The app opens without internet after the first visit. Entries logged offline are saved on the phone and sent to the shared list automatically when the signal returns. Shared history from earlier visits stays readable offline.
