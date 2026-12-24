@@ -234,7 +234,7 @@ textarea{width:100%;padding:10px 12px;border-radius:14px;border:2px solid transp
       <button type="button" class="primary" id="dlBtn">Download all entries (Excel file)</button>
       <button type="button" class="ghost" id="copyBtn">Copy this month for Excel</button>
       <button type="button" class="ghost" id="budgetBtn" aria-expanded="false" aria-controls="budgetPanel">Edit budgets</button>
-      <button type="button" class="ghost" id="shareLocal" hidden>Move device entries to shared</button>
+      <button type="button" class="ghost" id="shareLocal" hidden>Send waiting entries now</button>
     </div>
     <div id="copyBox" hidden>
       <label for="copyText">Select all and copy</label>
@@ -311,7 +311,9 @@ function envList(){
   return [...m.values()].sort((a,b) => (a.order ?? 99) - (b.order ?? 99));
 }
 function allEntries(){
-  return dbEntries.concat(localEntries).filter(x => validDate(x.date) && Number.isFinite(Number(x.amount)));
+  const seen = new Set(), out = [];
+  for (const x of dbEntries.concat(localEntries)){ if (seen.has(x.id)) continue; seen.add(x.id); out.push(x); }
+  return out.filter(x => validDate(x.date) && Number.isFinite(Number(x.amount)));
 }
 const COLORS = {roseau:1, market:2, midweek:3, kgtrips:4, personal:5, other:6, activity:7};
 const colorOf = (list, id) => { if (COLORS[id]) return 'var(--e'+COLORS[id]+')'; const i = list.findIndex(e => e.id === id); return 'var(--e'+(((i < 0 ? 5 : i) % 7)+1)+')'; };
@@ -466,21 +468,37 @@ function setStatus(msg, act, sticky){
 }
 function clearStatus(){ clearTimeout(statusTimer); $('status').hidden = true; }
 
+function sendEntry(clean){
+  Promise.resolve(db.doc('entries/'+clean.id).set(clean)).then(() => {
+    localEntries = localEntries.filter(y => y.id !== clean.id); persistLocal(); render();
+  }).catch(() => {});
+}
+function flushLocal(){
+  if (!db) return 0;
+  const items = localEntries.slice();
+  items.forEach(y => { const {local, ...c} = y; sendEntry(c); });
+  return items.length;
+}
 async function saveEntry(x){
-  if (db){ const {local, ...clean} = x; await db.doc('entries/'+x.id).set(clean); }
-  else { localEntries.push({...x, local:true}); persistLocal(); render(); }
+  const {local, ...clean} = x;
+  localEntries = localEntries.filter(y => y.id !== x.id);
+  localEntries.push({...clean, local:true});
+  persistLocal();
+  if (db) sendEntry(clean);
+  render();
 }
 async function deleteEntry(x){
-  if (x.local){ localEntries = localEntries.filter(y => y.id !== x.id); persistLocal(); render(); }
-  else await db.doc('entries/'+x.id).delete();
+  localEntries = localEntries.filter(y => y.id !== x.id); persistLocal();
+  if (db) Promise.resolve(db.doc('entries/'+x.id).delete()).catch(() => {});
+  render();
 }
 async function saveEnv(id, patch){
   const base = envList().find(e => e.id === id) || {id};
   const next = {...base, ...patch};
-  try {
-    if (db) await db.doc('envelopes/'+id).set(next);
-    else { localEnvs[id] = next; persistLocal(); render(); }
-  } catch (e) { setStatus("Couldn't save the change. Check your connection and try again."); }
+  if (db){
+    dbEnvs[id] = next; render();
+    Promise.resolve(db.doc('envelopes/'+id).set(next)).catch(() => setStatus("Couldn't save the change yet. It will retry when you are online."));
+  } else { localEnvs[id] = next; persistLocal(); render(); }
 }
 
 function rmClick(ev, x){
@@ -655,13 +673,9 @@ $('budgetBtn').addEventListener('click', () => {
   }));
 });
 
-$('shareLocal').addEventListener('click', async () => {
-  const items = localEntries.slice();
-  try {
-    for (const x of items){ const {local, ...clean} = x; await db.doc('entries/'+x.id).set(clean); }
-    localEntries = []; persistLocal(); render();
-    setStatus('Moved '+items.length+' entr'+(items.length === 1 ? 'y' : 'ies')+' to the shared list.');
-  } catch (e) { setStatus("Couldn't move them yet. Try again in a moment."); }
+$('shareLocal').addEventListener('click', () => {
+  const n = flushLocal();
+  setStatus(n ? 'Sending '+n+' entr'+(n === 1 ? 'y' : 'ies')+' to the shared list. They leave this list once the signal confirms.' : 'Nothing waiting to send.');
 });
 
 function boardCode(){
@@ -673,7 +687,10 @@ async function makeFirebase(cfg){
   const V = '10.12.2', base = 'https://www.gstatic.com/firebasejs/'+V+'/';
   const {initializeApp} = await import(base+'firebase-app.js');
   const fs = await import(base+'firebase-firestore.js');
-  const store = fs.getFirestore(initializeApp(cfg.firebase));
+  const app = initializeApp(cfg.firebase);
+  let store;
+  try { store = fs.initializeFirestore(app, {localCache: fs.persistentLocalCache({tabManager: fs.persistentMultipleTabManager()})}); }
+  catch (e) { store = fs.getFirestore(app); }
   const code = boardCode();
   return {
     collection: n => ({ onSnapshot: (ok, er) => fs.onSnapshot(fs.collection(store,'boards',code,n), snap => ok({docs: snap.docs.map(d => ({id:d.id, data:() => d.data()}))}), er) }),
@@ -716,8 +733,15 @@ function connect(){
       render();
     }, () => {});
     render();
+    flushLocal();
   }).catch(() => { clearTimeout(t); offline(); });
 }
+window.addEventListener('offline', () => setStatus('You are offline. Entries are saved on this phone and will send when the signal returns.', null, true));
+window.addEventListener('online', () => {
+  const s = $('status');
+  if (s.textContent.startsWith('You are offline') || s.textContent.startsWith('Saving is on this device')) clearStatus();
+  if (db) flushLocal(); else connect();
+});
 
 $('date').value = ymd(new Date());
 render();
