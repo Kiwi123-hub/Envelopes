@@ -63,7 +63,7 @@ h2{font-size:.98rem;font-weight:800;margin:20px 0 8px}
 .cnt label{font-weight:600}
 .cnt small{grid-column:1/-1}
 .note{margin:8px 2px 0;font-size:.76rem;color:var(--mute)}
-label,legend{font-size:.72rem;font-weight:700;color:var(--mute);letter-spacing:.02em}
+label,legend,.lbl{font-size:.72rem;font-weight:700;color:var(--mute);letter-spacing:.02em}
 input[type=text],input[type=number],input[type=date],select,input:not([type]){width:100%;min-height:44px;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);font:inherit;font-size:16px}
 input:focus,select:focus{border-color:var(--btn);background:var(--bg)}
 .form{display:grid;gap:12px}
@@ -74,6 +74,9 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:6px;min-width:0}
 .seg{display:inline-flex;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
 .seg button{min-height:44px;padding:0 16px;border:0;background:var(--field);font-weight:700;color:var(--mute)}
 .seg button[aria-pressed=true]{background:var(--btn);color:var(--btn-ink)}
+.qp{display:flex;flex-wrap:wrap;gap:6px}
+.qp button{min-height:34px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--field);font-size:.82rem;font-weight:700}
+.qp button:active{background:var(--head)}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .hintline{margin:0;font-size:.8rem;color:var(--mute)}
 .hintline.bad{color:var(--warn);font-weight:700}
@@ -145,6 +148,10 @@ textarea{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--li
         <button type="button" id="curXCD" aria-pressed="true">XCD</button>
         <button type="button" id="curUSD" aria-pressed="false">USD</button>
       </div>
+    </div>
+    <div class="field">
+      <span class="lbl" id="qpl">Quick picks</span>
+      <div class="qp" id="quick" role="group" aria-labelledby="qpl"></div>
     </div>
     <div class="field">
       <label for="envSel">Envelope</label>
@@ -234,6 +241,18 @@ const DEFAULTS = [
 ];
 const OK_MIDWEEK = /milk|bread|sugar|fruit|apple|banana|orange|lime|lemon|mango|grape|pear|melon|papaya|pineapple|ananas|guava|plum|berr|молок|хлеб|сахар|фрукт|яблок|банан|апельсин|лайм|груш|арбуз|ананас|булк/i;
 const GROCERY_ENVS = ['roseau','market','midweek'];
+const QUICK = [
+  {t:'Best Price', env:'roseau', where:'Best Price (Roseau)'},
+  {t:'Chicken (Malcolm)', env:'roseau', where:'Malcolm Stephen and Son', what:'Chicken'},
+  {t:'S-Mart', env:'roseau', where:'S-Mart'},
+  {t:'Fresh Market', env:'roseau', where:'Fresh Market'},
+  {t:'Chinese store', env:'roseau', where:'Chinese store'},
+  {t:'Sat market', env:'market', where:'Saturday market'},
+  {t:'Savers', where:'Savers Enterprise'},
+  {t:'James Store', env:'midweek', where:'James Store'},
+  {t:'Francis eggs', where:'Francis', what:'Eggs'},
+  {t:'Bus', env:'kgtrips', where:'Bus', what:'Kindergarten bus', pay:'cash'}
+];
 
 const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2,'0');
@@ -565,6 +584,18 @@ $('f').addEventListener('submit', ev => {
 $('asOther').addEventListener('click', () => { const f = readForm(); if (f.amt > 0 && f.what) commit('other', f, 'midweek'); });
 $('alertEdit').addEventListener('click', () => { hideAlert(); $('what').focus(); });
 $('what').addEventListener('input', () => { hint(); hideAlert(); });
+let qWhat = '', qPay = false;
+function renderQuick(){
+  $('quick').replaceChildren(...QUICK.map(q => el('button',{type:'button', onclick:() => {
+    if (q.env && envList().some(e => e.id === q.env)){ sel = q.env; $('envSel').value = sel; }
+    $('where').value = q.where || '';
+    if (qWhat && $('what').value === qWhat) $('what').value = '';
+    if (q.what){ $('what').value = q.what; qWhat = q.what; } else qWhat = '';
+    if (q.pay){ setPay(q.pay); qPay = true; } else if (qPay){ setPay('card'); qPay = false; }
+    hint(); hideAlert(); showFormMsg('');
+    ($('amount').value ? $('what') : $('amount')).focus();
+  }, text:q.t})));
+}
 $('envSel').addEventListener('change', ev => { sel = ev.target.value; hint(); hideAlert(); });
 
 function setCur(c){ cur = c; $('curXCD').setAttribute('aria-pressed', String(c === 'XCD')); $('curUSD').setAttribute('aria-pressed', String(c === 'USD')); }
@@ -721,6 +752,7 @@ window.addEventListener('online', () => {
 });
 
 $('date').value = ymd(new Date());
+renderQuick();
 render();
 hint();
 connect();
