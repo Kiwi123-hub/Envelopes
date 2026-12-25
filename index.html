@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Envelopes">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-:root{--bg:#ffffff;--ink:#14162b;--mute:#6a6f88;--line:#e7e9f2;--head:#eef0f6;--field:#f4f5fa;--btn:#2b2f55;--btn-ink:#ffffff;--ok:#14935f;--warn:#b86a00;--over:#d63a4a;--track:#e9ebf5;--e1:#14c4ae;--e2:#ffb02e;--e3:#4c9bff;--e4:#ff6fa5;--e5:#9a7dff;--e6:#ff6459;--e7:#6fd16b;--f:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;color-scheme:light}
+:root{--bg:#ffffff;--ink:#14162b;--mute:#6a6f88;--line:#e7e9f2;--head:#eef0f6;--field:#f4f5fa;--btn:#2b2f55;--btn-ink:#ffffff;--ok:#14935f;--warn:#b86a00;--over:#d63a4a;--track:#e9ebf5;--e1:#14c4ae;--e2:#ffb02e;--e3:#4c9bff;--e4:#ff6fa5;--e5:#9a7dff;--e6:#ff6459;--e7:#6fd16b;--e8:#b8a21f;--f:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#0f1120;--ink:#eceefb;--mute:#9a9fba;--line:#262942;--head:#1a1d33;--field:#1a1d33;--btn:#8e82ff;--btn-ink:#0c0a2a;--ok:#4fd39a;--warn:#f0b255;--over:#ff7f8c;--track:#262942;color-scheme:dark}}
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -242,7 +242,8 @@ const DEFAULTS = [
   {id:'market', name:'Saturday market', monthly:400, weekly:100, order:2, hint:'100 a week, Saturday to Friday.'},
   {id:'midweek', name:'Midweek store', monthly:200, weekly:50, order:3, hint:'Only milk, bread, sugar and fruit.'},
   {id:'kgtrips', name:'Bus trips', monthly:200, weekly:50, order:4, hint:'50 a week in cash.'},
-  {id:'personal', name:'Personal', monthly:400, weekly:0, order:5, hint:'200 each.'},
+  {id:'personal', name:'Ayan', monthly:200, weekly:0, order:5, hint:'Ayan, 200 a month.'},
+  {id:'assel', name:'Assel', monthly:200, weekly:0, order:5.2, hint:'Assel, 200 a month.'},
   {id:'activity', name:'Family activity', monthly:207.59, weekly:0, order:5.5, hint:'Outings, entry fees, food out, kids things. Name each one.'},
   {id:'other', name:'Other (off-plan)', monthly:0, weekly:0, order:6, offplan:true, hint:'Anything bought outside the rules. Name the item.'}
 ];
@@ -317,7 +318,7 @@ function allEntries(){
   for (const x of dbEntries.concat(localEntries)){ if (seen.has(x.id)) continue; seen.add(x.id); out.push(x); }
   return out.filter(x => validDate(x.date) && Number.isFinite(Number(x.amount)));
 }
-const COLORS = {roseau:1, market:2, midweek:3, kgtrips:4, personal:5, other:6, activity:7};
+const COLORS = {roseau:1, market:2, midweek:3, kgtrips:4, personal:5, assel:8, other:6, activity:7};
 const colorOf = (list, id) => { if (COLORS[id]) return 'var(--e'+COLORS[id]+')'; const i = list.findIndex(e => e.id === id); return 'var(--e'+(((i < 0 ? 5 : i) % 7)+1)+')'; };
 
 function calc(){
