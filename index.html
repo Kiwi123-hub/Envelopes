@@ -77,6 +77,8 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:6px;min-width:0}
 .qp{display:flex;flex-wrap:wrap;gap:6px}
 .qp button{min-height:34px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--field);font-size:.82rem;font-weight:700}
 .qp button:active{background:var(--head)}
+.qg{flex-basis:100%;margin-top:4px;font-size:.68rem;font-weight:800;color:var(--mute);letter-spacing:.05em;text-transform:uppercase}
+.qg:first-child{margin-top:0}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .hintline{margin:0;font-size:.8rem;color:var(--mute)}
 .hintline.bad{color:var(--warn);font-weight:700}
@@ -242,16 +244,23 @@ const DEFAULTS = [
 const OK_MIDWEEK = /milk|bread|sugar|fruit|apple|banana|orange|lime|lemon|mango|grape|pear|melon|papaya|pineapple|ananas|guava|plum|berr|молок|хлеб|сахар|фрукт|яблок|банан|апельсин|лайм|груш|арбуз|ананас|булк/i;
 const GROCERY_ENVS = ['roseau','market','midweek'];
 const QUICK = [
-  {t:'Best Price', env:'roseau', where:'Best Price (Roseau)'},
-  {t:'Chicken (Malcolm)', env:'roseau', where:'Malcolm Stephen and Son', what:'Chicken'},
-  {t:'S-Mart', env:'roseau', where:'S-Mart'},
-  {t:'Fresh Market', env:'roseau', where:'Fresh Market'},
-  {t:'Chinese store', env:'roseau', where:'Chinese store'},
-  {t:'Sat market', env:'market', where:'Saturday market'},
-  {t:'Savers', where:'Savers Enterprise'},
-  {t:'James Store', env:'midweek', where:'James Store'},
-  {t:'Francis eggs', where:'Francis', what:'Eggs'},
-  {t:'Bus', env:'kgtrips', where:'Bus', what:'Kindergarten bus', pay:'cash'}
+  {g:'Roseau', t:'Best Price', env:'roseau', where:'Best Price (Roseau)'},
+  {g:'Roseau', t:'Meat store', env:'roseau', where:'Malcolm Stephen and Son'},
+  {g:'Roseau', t:'S-Mart', env:'roseau', where:'S-Mart'},
+  {g:'Roseau', t:'Fresh Market', env:'roseau', where:'Fresh Market'},
+  {g:'Roseau', t:'Chinese (Roseau)', env:'roseau', where:'Chinese store (Roseau)'},
+  {g:'Picard', t:'Chinese (corner)', where:'Corner Chinese store'},
+  {g:'Picard', t:'Chinese (dragon fruit)', where:'Chinese store (dragon fruit)'},
+  {g:'Picard', t:'Strawberry', where:'Strawberry'},
+  {g:'Picard', t:'Savers', where:'Savers Enterprise'},
+  {g:'Picard', t:'James Store', env:'midweek', where:'James Store'},
+  {g:'Picard', t:'Francis eggs', where:'Francis', what:'Eggs'},
+  {g:'Picard', t:'Pizza', env:'activity', where:'Pizza', what:'Pizza'},
+  {g:'Market', t:'Sat market', env:'market', where:'Saturday market'},
+  {g:'Market', t:'Fruits/Veggies', env:'market', where:'Saturday market', what:'Fruits and veggies'},
+  {g:'Market', t:'Cafe', env:'market', where:'Cafe', what:'Cafe'},
+  {g:'Other', t:'Bus', env:'kgtrips', where:'Bus', what:'Kindergarten bus', pay:'cash'},
+  {g:'Other', t:'Other', env:'other', where:''}
 ];
 
 const $ = id => document.getElementById(id);
@@ -586,7 +595,10 @@ $('alertEdit').addEventListener('click', () => { hideAlert(); $('what').focus();
 $('what').addEventListener('input', () => { hint(); hideAlert(); });
 let qWhat = '', qPay = false;
 function renderQuick(){
-  $('quick').replaceChildren(...QUICK.map(q => el('button',{type:'button', onclick:() => {
+  const out = []; let grp = '';
+  QUICK.forEach(q => {
+    if (q.g !== grp){ grp = q.g; out.push(el('span',{class:'qg',text:grp})); }
+    out.push(el('button',{type:'button', onclick:() => {
     if (q.env && envList().some(e => e.id === q.env)){ sel = q.env; $('envSel').value = sel; }
     $('where').value = q.where || '';
     if (qWhat && $('what').value === qWhat) $('what').value = '';
@@ -594,7 +606,9 @@ function renderQuick(){
     if (q.pay){ setPay(q.pay); qPay = true; } else if (qPay){ setPay('card'); qPay = false; }
     hint(); hideAlert(); showFormMsg('');
     ($('amount').value ? $('what') : $('amount')).focus();
-  }, text:q.t})));
+  }, text:q.t}));
+  });
+  $('quick').replaceChildren(...out);
 }
 $('envSel').addEventListener('change', ev => { sel = ev.target.value; hint(); hideAlert(); });
 
