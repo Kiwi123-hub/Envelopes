@@ -27,6 +27,15 @@ h1{font-size:1.3rem;font-weight:800;letter-spacing:-.02em}
 .month button{width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-size:1.2rem;line-height:1;font-weight:700}
 .status{margin:10px 0 0;padding:9px 12px;border-radius:8px;background:var(--head);border-left:4px solid var(--btn);font-size:.86rem}
 .link{border:0;background:none;color:var(--btn);text-decoration:underline;padding:0 2px;font-weight:700}
+.hand{margin:14px 0 4px}
+.hrow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--line)}
+.hrow .hn{font-weight:800;font-size:.92rem}
+.hrow .hv{font-weight:800;font-size:1.05rem;font-variant-numeric:tabular-nums;text-align:right}
+.hrow small{grid-column:1/-1;color:var(--mute);font-size:.74rem}
+.hrow small.bad{color:var(--over);font-weight:700}
+.hrow .hin{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:4px}
+.hrow .hin input{min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);font:inherit;font-size:.9rem;min-width:0}
+.hrow .hin button{min-height:40px;padding:0 16px;border-radius:8px;border:0;background:var(--btn);color:var(--btn-ink);font-weight:700}
 .sum{margin:12px 0 4px}
 .lt{margin:0;color:var(--mute);font-size:.92rem}
 .lt b{color:var(--ink);font-size:1.08rem;font-variant-numeric:tabular-nums}
@@ -96,6 +105,15 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:6px;min-width:0}
 .primary{background:var(--btn);color:var(--btn-ink)}
 .ghost{background:var(--field);border:1px solid var(--line)}
 #save{min-height:50px;font-size:1rem;width:100%}
+.wkh{display:block;width:100%;text-align:left;border:0;background:var(--head);border-radius:10px;padding:10px 12px;margin-top:10px;font-variant-numeric:tabular-nums}
+.wkh .l1{display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:.88rem}
+.wkh .l1 i{font-style:normal;display:inline-block;width:1em;color:var(--mute)}
+.wkh .l1 em{font-style:normal;font-weight:600;color:var(--mute);font-size:.74rem;margin-left:6px}
+.wkh .l2{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:3px;font-size:.72rem;color:var(--mute);font-weight:600;padding-left:1em}
+.wkh.sm{padding:6px 10px;margin-top:6px;border-radius:8px;background:var(--field)}
+.wkh.sm .l1{font-size:.8rem}
+.wkh .l1 .ovx{color:var(--over)}
+.wkh .l2 .ov{color:var(--over);font-weight:800}
 .dh{display:flex;justify-content:space-between;padding:10px 2px 4px;font-size:.78rem;color:var(--mute);font-weight:700;font-variant-numeric:tabular-nums}
 .rows{list-style:none;margin:0;padding:0}
 .rows li{--c:var(--btn);display:grid;grid-template-columns:1fr auto;gap:0 10px;padding:7px 2px 7px 10px;border-bottom:1px solid var(--line);border-left:4px solid var(--c)}
@@ -145,6 +163,11 @@ textarea{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--li
   <p class="lt">Left this month: <b id="sLeft">0.00</b> of <span id="sTotal">0.00</span></p>
   <div class="stack" id="stack" role="img" aria-label="Spending by envelope this month"></div>
   <p class="split" id="sSplit">Card 0.00 · Cash 0.00 · Off-plan 0.00</p>
+</section>
+
+<section class="hand" aria-labelledby="handh">
+  <h2 id="handh">Money on hand</h2>
+  <div id="hand"></div>
 </section>
 
 <section aria-labelledby="envh">
@@ -327,7 +350,7 @@ function persistLocal(){
 function envList(){
   const m = new Map(DEFAULTS.map(e => [e.id, {...e}]));
   const over = db ? dbEnvs : localEnvs;
-  for (const k in over) m.set(k, {...(m.get(k) || {}), ...over[k], id:k});
+  for (const k in over){ if (k[0] === '_') continue; m.set(k, {...(m.get(k) || {}), ...over[k], id:k}); }
   return [...m.values()].sort((a,b) => (a.order ?? 99) - (b.order ?? 99));
 }
 function allEntries(){
@@ -374,6 +397,51 @@ function renderSummary(c, total, spent, card, cash, off){
   $('stack').setAttribute('aria-label', spent > 0 ? 'Spent '+money(spent)+' of '+money(total)+' this month' : 'Nothing spent yet this month');
 }
 
+const handRec = () => (db ? dbEnvs : localEnvs)['_hand'] || {};
+function spentSince(pay, at){
+  if (!at) return 0;
+  let t = 0;
+  for (const x of allEntries()){ if ((x.pay === 'cash') === (pay === 'cash') && x.created && x.created > at) t += Number(x.amount); }
+  return r2(t);
+}
+async function setHand(kind, raw){
+  const v = parseFloat(String(raw).replace(',', '.'));
+  if (!Number.isFinite(v) || v < 0) { setStatus('Type the amount you have now.'); return; }
+  const h = handRec(), now = new Date().toISOString();
+  const patch = {...h};
+  if (h[kind] != null && h[kind+'At']){ patch[kind+'Diff'] = r2(v - (Number(h[kind]) - spentSince(kind, h[kind+'At']))); patch[kind+'DiffAt'] = now; }
+  patch[kind] = r2(v); patch[kind+'At'] = now;
+  await saveEnv('_hand', patch);
+  setStatus((kind === 'cash' ? 'Cash' : 'Card')+' on hand set to '+money(v)+'.');
+}
+function renderHand(c){
+  const h = handRec(), host = $('hand');
+  const when = iso => { const d = new Date(iso); return d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+' '+pad(d.getHours())+':'+pad(d.getMinutes()); };
+  const row = (kind, label, extra) => {
+    const base = h[kind], at = h[kind+'At'];
+    const since = base != null ? spentSince(kind, at) : 0;
+    const now = base != null ? r2(Number(base) - since) : null;
+    const id = 'hin-'+kind;
+    const small = [];
+    if (base == null) small.push(el('small',{text:'Type what you have now to start tracking.'}));
+    else {
+      small.push(el('small',{text:'Counted '+money(Number(base))+' on '+when(at)+(since ? ', minus '+money(since)+' spent since' : '')+'.'}));
+      const df = h[kind+'Diff'];
+      if (df != null) small.push(el('small',{class:df ? 'bad' : '', text:'Last check '+when(h[kind+'DiffAt'])+': '+(df === 0 ? 'matched the tracker.' : money(Math.abs(df))+(df < 0 ? ' less' : ' more')+' than the tracker expected.')}));
+    }
+    if (extra) small.push(extra(now));
+    return el('div',{class:'hrow'}, el('span',{class:'hn',text:label}), el('span',{class:'hv',text:now == null ? '–' : money(now)}), ...small,
+      el('div',{class:'hin'}, el('input',{id, type:'number', inputmode:'decimal', step:'0.01', min:'0', placeholder:'Count now', 'aria-label':label+' now', onkeydown:ev => { if (ev.key === 'Enter') { ev.preventDefault(); setHand(kind, ev.target.value); } }}), el('button',{type:'button',text:'Set',onclick:() => setHand(kind, $(id).value)})));
+  };
+  const envCash = c.list.filter(e => !e.offplan && e.counted != null && e.counted !== '').reduce((s,e) => s + Number(e.counted), 0);
+  const anyCounted = c.list.some(e => !e.offplan && e.counted != null && e.counted !== '');
+  const keep = {}; ['hin-cash','hin-card'].forEach(i => { const n = $(i); if (n) keep[i] = [n.value, document.activeElement === n]; });
+  host.replaceChildren(
+    row('cash','Cash in hand', now => anyCounted ? el('small',{class:(now != null && Math.abs(envCash - now) >= 0.01) ? 'bad' : '', text:'Envelope cash counts add up to '+money(envCash)+(now != null ? (Math.abs(envCash - now) < 0.01 ? ' (matches).' : ' ('+money(Math.abs(envCash - now))+(envCash < now ? ' less' : ' more')+' than tracked).') : '.')}) : el('small',{text:'Count the cash in each envelope below and they will add up here.'})),
+    row('card','Card balance'));
+  for (const i in keep){ const n = $(i); if (n){ n.value = keep[i][0]; if (keep[i][1]) n.focus(); } }
+}
+
 function render(){
   const c = calc();
   $('mlabel').textContent = view.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
@@ -382,6 +450,7 @@ function render(){
   for (const k in c.by){ spent += c.by[k].spent; card += c.by[k].card; cash += c.by[k].cash; }
   const off = c.list.filter(e => e.offplan).reduce((s,e) => s + c.by[e.id].spent, 0);
   renderSummary(c, total, spent, card, cash, off);
+  renderHand(c);
   renderSelect(c.list);
   renderEnvs(c);
   renderHistory(c);
@@ -429,7 +498,26 @@ function envRow(e, b, color){
     const d = [];
     if (e.hint) d.push(el('p',{text:e.hint}));
     d.push(el('p',{text:'Card '+money(b.card)+' · Cash '+money(b.cash)+(e.offplan ? '' : ' · '+(st === 'over' ? 'Over budget' : st === 'warn' ? 'Nearly used' : 'On track'))}));
-    if (b.items.length){
+    if (b.items.length && Number(e.weekly) > 0){
+      const its = b.items.slice().sort((x,y) => x.date < y.date ? 1 : x.date > y.date ? -1 : String(y.created||'').localeCompare(String(x.created||'')));
+      const wks = new Map();
+      for (const x of its){ const k = ymd(weekStart(parse(x.date))); if (!wks.has(k)) wks.set(k, []); wks.get(k).push(x); }
+      const nowK = ymd(weekStart(new Date()));
+      for (const [k, arr] of wks){
+        const ok = 'e:'+e.id+':'+k;
+        const open = openWk[ok] != null ? openWk[ok] : k === nowK;
+        const endK = ymd(addDays(parse(k), 6));
+        const wkSpent = allEntries().filter(x => x.env === e.id && x.date >= k && x.date <= endK).reduce((s,x) => s + Number(x.amount), 0);
+        const sh = d => parse(d).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+        const range = k.slice(0,7) === endK.slice(0,7) ? parse(k).getDate()+' – '+sh(endK) : sh(k)+' – '+sh(endK);
+        d.push(el('button',{type:'button',class:'wkh sm','aria-expanded':String(open),onclick:ev => { ev.stopPropagation(); openWk[ok] = !open; render(); }},
+          el('div',{class:'l1'}, el('span',{}, el('i',{text:open ? '▾' : '▸'}), range, k === nowK ? el('em',{text:'this week'}) : null), el('span',{class:wkSpent > e.weekly ? 'ovx' : '', text:money(wkSpent)+' / '+money(e.weekly).replace('.00','')}))));
+        if (open) d.push(el('ul',{class:'sl','aria-label':'Spendings in '+e.name+', week '+range}, arr.map(x => el('li',{},
+          el('span',{class:'sd'}, [x.where, x.what].filter(Boolean).join(' · '), ' ', el('small',{text:fmtDate(x.date)+' · '+(x.pay === 'cash' ? 'Cash' : 'Card')+(x.flag ? ' · off-plan' : '')})),
+          el('span',{class:'sa',text:money(Number(x.amount))}),
+          x.note ? el('span',{class:'sn',text:x.note}) : null))));
+      }
+    } else if (b.items.length){
       const its = b.items.slice().sort((x,y) => x.date < y.date ? 1 : x.date > y.date ? -1 : String(y.created||'').localeCompare(String(x.created||'')));
       d.push(el('ul',{class:'sl','aria-label':'Spendings in '+e.name}, its.map(x => el('li',{},
         el('span',{class:'sd'}, [x.where, x.what].filter(Boolean).join(' · '), ' ', el('small',{text:fmtDate(x.date)+' · '+(x.pay === 'cash' ? 'Cash' : 'Card')+(x.flag ? ' · off-plan' : '')})),
@@ -469,6 +557,7 @@ function renderEnvs(c){
 function fmtDate(s){ return parse(s).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}); }
 
 let editDraft = null;
+const openWk = {};
 function editForm(c, x){
   const d = editDraft;
   const inp = (id, label, type, key, extra) => el('label',{}, label, el('input',Object.assign({id:'ed-'+id, type, value:d[key], oninput:ev => { d[key] = ev.target.value; }}, extra||{})));
@@ -509,13 +598,31 @@ function renderHistory(c){
     host.replaceChildren(el('p',{class:'empty',text:'No entries for this month yet. Log the first one above.'}));
     return;
   }
-  const days = new Map();
-  for (const x of c.month){ if (!days.has(x.date)) days.set(x.date, []); days.get(x.date).push(x); }
+  const weeks = new Map();
+  for (const x of c.month){ const k = ymd(weekStart(parse(x.date))); if (!weeks.has(k)) weeks.set(k, new Map()); const dm = weeks.get(k); if (!dm.has(x.date)) dm.set(x.date, []); dm.get(x.date).push(x); }
+  const nowK = ymd(weekStart(new Date()));
   const out = [];
-  for (const [d, items] of days){
+  const short = d => parse(d).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+  for (const [k, days] of weeks){
+    const all = [].concat(...days.values());
+    const total = all.reduce((s,x) => s + Number(x.amount), 0);
+    const isOpen = openWk[k] != null ? openWk[k] : (k === nowK || (editDraft && all.some(x => x.id === editDraft.id)));
+    const endK = ymd(addDays(parse(k), 6));
+    const sameM = k.slice(0,7) === endK.slice(0,7);
+    const range = sameM ? parse(k).getDate()+' – '+short(endK) : short(k)+' – '+short(endK);
+    const caps = c.list.filter(e => Number(e.weekly) > 0).map(e => {
+      const sp = allEntries().filter(x => x.env === e.id && x.date >= k && x.date <= endK).reduce((s,x) => s + Number(x.amount), 0);
+      return el('span',{class:sp > e.weekly ? 'ov' : '', text:e.name+' '+money(sp)+'/'+money(e.weekly).replace('.00','')});
+    });
+    out.push(el('button',{type:'button',class:'wkh','aria-expanded':String(isOpen),onclick:() => { openWk[k] = !isOpen; render(); }},
+      el('div',{class:'l1'}, el('span',{}, el('i',{text:isOpen ? '▾' : '▸'}), range, k === nowK ? el('em',{text:'this week'}) : null), el('span',{text:money(total)})),
+      caps.length ? el('div',{class:'l2'}, caps) : null));
+    if (!isOpen) continue;
+    for (const [d, items] of days){
+      const dayOut = out;
     const sum = items.reduce((s,x) => s + Number(x.amount), 0);
-    out.push(el('div',{class:'dh'}, el('span',{text:fmtDate(d)}), el('span',{text:money(sum)})));
-    out.push(el('ul',{class:'rows'}, items.map(x => {
+    dayOut.push(el('div',{class:'dh'}, el('span',{text:fmtDate(d)}), el('span',{text:money(sum)})));
+    dayOut.push(el('ul',{class:'rows'}, items.map(x => {
       if (editDraft && editDraft.id === x.id) return editForm(c, x);
       const name = c.by[x.env]?.e?.name || x.env;
       const from = x.flag && x.from && c.by[x.from] ? c.by[x.from].e.name : '';
@@ -526,6 +633,7 @@ function renderHistory(c){
         x.note ? el('div',{class:'rn',text:x.note}) : null,
         el('div',{class:'rb'}, el('button',{type:'button',class:'rm',text:'Edit',onclick:() => { editDraft = {id:x.id, amount:String(x.amount), env:x.env, where:x.where||'', what:x.what||'', note:x.note||'', pay:x.pay === 'cash' ? 'cash' : 'card', date:x.date, msg:''}; render(); }}), el('button',{type:'button',class:'rm',text:'Remove',onclick:ev => rmClick(ev, x)})));
     })));
+    }
   }
   host.replaceChildren(...out);
 }
