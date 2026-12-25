@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Envelopes">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-:root{--bg:#ffffff;--ink:#14162b;--mute:#6a6f88;--line:#e7e9f2;--head:#eef0f6;--field:#f4f5fa;--btn:#2b2f55;--btn-ink:#ffffff;--ok:#14935f;--warn:#b86a00;--over:#d63a4a;--track:#e9ebf5;--e1:#14c4ae;--e2:#ffb02e;--e3:#4c9bff;--e4:#ff6fa5;--e5:#9a7dff;--e6:#ff6459;--e7:#6fd16b;--e8:#b8a21f;--f:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;color-scheme:light}
+:root{--bg:#ffffff;--ink:#14162b;--mute:#6a6f88;--line:#e7e9f2;--head:#eef0f6;--field:#f4f5fa;--btn:#2b2f55;--btn-ink:#ffffff;--ok:#14935f;--warn:#b86a00;--over:#d63a4a;--track:#e9ebf5;--e1:#14c4ae;--e2:#ffb02e;--e3:#4c9bff;--e4:#ff6fa5;--e5:#9a7dff;--e6:#ff6459;--e7:#6fd16b;--e8:#b8a21f;--e9:#7a8aa6;--f:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#0f1120;--ink:#eceefb;--mute:#9a9fba;--line:#262942;--head:#1a1d33;--field:#1a1d33;--btn:#8e82ff;--btn-ink:#0c0a2a;--ok:#4fd39a;--warn:#f0b255;--over:#ff7f8c;--track:#262942;color-scheme:dark}}
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -284,6 +284,7 @@ const DEFAULTS = [
   {id:'kgtrips', name:'Bus trips', monthly:200, weekly:50, order:4, hint:'50 a week in cash.'},
   {id:'personal', name:'Ayan', monthly:200, weekly:0, order:5, hint:'Ayan, 200 a month.'},
   {id:'assel', name:'Assel', monthly:200, weekly:0, order:5.2, hint:'Assel, 200 a month.'},
+  {id:'gym', name:'Gym', monthly:400, weekly:0, order:5.3, hint:'Monthly gym payment, 400.'},
   {id:'activity', name:'Family activity', monthly:207.59, weekly:0, order:5.5, hint:'Outings, entry fees, food out, kids things. Name each one.'},
   {id:'other', name:'Other (off-plan)', monthly:0, weekly:0, order:6, offplan:true, hint:'Anything bought outside the rules. Name the item.'}
 ];
@@ -304,8 +305,9 @@ const QUICK = [
   {g:'Picard', t:'Pizza', env:'activity', where:'Pizza', what:'Pizza'},
   {g:'Market', t:'Fruits/Veggies', env:'market', where:'Saturday market', what:'Fruits and veggies'},
   {g:'Market', t:'Cafe', env:'market', where:'Cafe', what:'Cafe'},
-  {g:'Other', t:'Bus', env:'kgtrips', where:'Bus', what:'Bus', pay:'cash'},
+  {g:'Other', t:'Bus', env:'kgtrips', pay:'cash'},
   {g:'Other', t:'Taxi', where:'Taxi', what:'Taxi'},
+  {g:'Other', t:'Gym', env:'gym', where:'Gym', what:'Gym fee'},
   {g:'Other', t:'Barber', env:'personal', where:'Barber', what:'Haircut'},
   {g:'Other', t:'Other', env:'other', where:''}
 ];
@@ -358,7 +360,7 @@ function allEntries(){
   for (const x of dbEntries.concat(localEntries)){ if (seen.has(x.id)) continue; seen.add(x.id); out.push(x); }
   return out.filter(x => validDate(x.date) && Number.isFinite(Number(x.amount)));
 }
-const COLORS = {roseau:1, market:2, midweek:3, kgtrips:4, personal:5, assel:8, other:6, activity:7};
+const COLORS = {roseau:1, market:2, midweek:3, kgtrips:4, personal:5, assel:8, gym:9, other:6, activity:7};
 const colorOf = (list, id) => { if (COLORS[id]) return 'var(--e'+COLORS[id]+')'; const i = list.findIndex(e => e.id === id); return 'var(--e'+(((i < 0 ? 5 : i) % 7)+1)+')'; };
 
 function calc(){
@@ -578,7 +580,7 @@ async function saveEdit(x){
   const amt = parseFloat(String(d.amount).replace(',', '.'));
   const bad = m => { d.msg = m; const e = $('ed-msg'); if (e) e.textContent = m; };
   if (!(amt > 0)) return bad('Enter an amount above 0.');
-  if (!d.what.trim()) return bad('Write what you bought.');
+  if (!d.what.trim() && d.env !== 'kgtrips') return bad('Write what you bought.');
   if (!validDate(d.date)) return bad('Pick a date.');
   const y = {...x, amount:r2(amt), env:d.env, where:d.where.trim(), what:d.what.trim(), pay:d.pay, date:d.date};
   delete y.local;
@@ -629,7 +631,7 @@ function renderHistory(c){
       return el('li',{style:'--c:'+colorOf(c.list, x.env)},
         el('div',{class:'rt'}, el('span',{text:name}), el('span',{class:'tag',text:x.pay === 'cash' ? 'Cash' : 'Card'}), x.flag ? el('span',{class:'tag flag',text:'Off-plan'+(from ? ' · not '+from : '')}) : null),
         el('div',{class:'ra',text:'-'+money(Number(x.amount))}),
-        el('div',{class:'rd',text:[x.where, x.what].filter(Boolean).join(' · ')+(x.cur === 'USD' && x.orig ? ' (USD '+money(Number(x.orig))+')' : '')}),
+        (x.where || x.what || x.cur === 'USD') ? el('div',{class:'rd',text:[x.where, x.what].filter(Boolean).join(' · ')+(x.cur === 'USD' && x.orig ? ' (USD '+money(Number(x.orig))+')' : '')}) : null,
         x.note ? el('div',{class:'rn',text:x.note}) : null,
         el('div',{class:'rb'}, el('button',{type:'button',class:'rm',text:'Edit',onclick:() => { editDraft = {id:x.id, amount:String(x.amount), env:x.env, where:x.where||'', what:x.what||'', note:x.note||'', pay:x.pay === 'cash' ? 'cash' : 'card', date:x.date, msg:''}; render(); }}), el('button',{type:'button',class:'rm',text:'Remove',onclick:ev => rmClick(ev, x)})));
     })));
@@ -759,7 +761,7 @@ $('f').addEventListener('submit', ev => {
   hideAlert(); showFormMsg('');
   const f = readForm();
   if (!(f.amt > 0)){ showFormMsg('Enter an amount above 0.'); $('amount').focus(); return; }
-  if (!f.what){ showFormMsg('Write what you bought.'); $('what').focus(); return; }
+  if (!f.what && sel !== 'kgtrips'){ showFormMsg('Write what you bought.'); $('what').focus(); return; }
   if (sel === 'midweek' && !OK_MIDWEEK.test(f.what)){
     $('alertText').textContent = '"'+f.what+'" is not milk, bread, sugar or fruit, so it does not belong to the midweek store. Save it under Other (off-plan) with the item named?';
     $('alert').hidden = false;
@@ -814,7 +816,7 @@ function tsv(){
     if (x.env === 'roseau') notes += ' [Excl:Weekly]';
     if (x.flag) notes += '; off-plan, not allowed in '+(c.by[x.from]?.e?.name || x.from || 'its envelope');
     if (x.note) notes += '; '+x.note;
-    return [x.date, cat, [x.where, x.what].filter(Boolean).join(' - '), Number(x.amount).toFixed(2), '', '', t, notes].map(clean).join('\t');
+    return [x.date, cat, [x.where, x.what].filter(Boolean).join(' - ') || env, Number(x.amount).toFixed(2), '', '', t, notes].map(clean).join('\t');
   }).join('\n');
 }
 
