@@ -105,8 +105,19 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:6px;min-width:0}
 .rn{grid-column:1;color:var(--mute);font-size:.76rem;font-style:italic;overflow-wrap:anywhere}
 .rd{grid-column:1;color:var(--mute);font-size:.8rem;overflow-wrap:anywhere}
 .ra{grid-column:2;grid-row:1;text-align:right;font-weight:800;font-size:.92rem;font-variant-numeric:tabular-nums}
-.rm{grid-column:2;grid-row:2;justify-self:end;border:0;background:none;color:var(--mute);font-size:.74rem;text-decoration:underline;padding:2px 2px;min-height:28px}
+.rb{grid-column:2;grid-row:2;justify-self:end;display:flex;gap:14px}
+.rm{border:0;background:none;color:var(--mute);font-size:.74rem;text-decoration:underline;padding:2px 2px;min-height:28px}
 .rm.arm{color:var(--over);font-weight:700}
+.rows li.editing{display:block;padding:10px 10px 12px;background:var(--field)}
+.ef{display:grid;gap:8px}
+.ef .r2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ef label{font-size:.7rem;font-weight:700;color:var(--mute);display:grid;gap:3px}
+.ef input,.ef select{width:100%;min-height:40px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:.9rem}
+.ef .seg button{min-height:40px;padding:0 14px}
+.ef .acts{display:flex;gap:8px}
+.ef .acts button{flex:1;min-height:42px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-weight:700;color:var(--ink)}
+.ef .acts .ok{background:var(--btn);color:var(--btn-ink);border-color:var(--btn)}
+.ef .em{color:var(--over);font-size:.76rem;margin:0}
 .empty{margin:0;padding:18px;border:1px dashed var(--line);border-radius:8px;color:var(--mute);text-align:center}
 .tools{display:grid;gap:12px}
 .bgrid{display:grid;gap:8px}
@@ -172,7 +183,7 @@ textarea{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--li
         <label for="where">Where</label>
         <input id="where" type="text" list="stores" placeholder="James Store, Savers, market">
         <datalist id="stores">
-          <option value="James Store"><option value="Savers Enterprise"><option value="Best Price (Roseau)"><option value="Fresh Market"><option value="S-Mart"><option value="Malcolm Stephen and Son"><option value="Saturday market"><option value="Jollys pharmacy"><option value="Corner Chinese store"><option value="Water's Edge cafe">
+          <option value="James Store"><option value="Savers"><option value="Best Price (Roseau)"><option value="Fresh Market"><option value="S-Mart"><option value="Malcolm Stephen and Son"><option value="Saturday market"><option value="Jollys pharmacy"><option value="Corner Chinese store"><option value="Water's Edge cafe">
         </datalist>
       </div>
       <div class="field">
@@ -264,7 +275,7 @@ const QUICK = [
   {g:'Picard', t:'Chinese (corner)', where:'Corner Chinese store'},
   {g:'Picard', t:'Chinese (dragon fruit)', where:'Chinese store (dragon fruit)'},
   {g:'Picard', t:'Strawberry', where:'Strawberry'},
-  {g:'Picard', t:'Savers', where:'Savers Enterprise'},
+  {g:'Picard', t:'Savers', where:'Savers'},
   {g:'Picard', t:'James Store', env:'midweek', where:'James Store'},
   {g:'Picard', t:'Francis eggs', where:'Francis', what:'Eggs'},
   {g:'Picard', t:'Pizza', env:'activity', where:'Pizza', what:'Pizza'},
@@ -457,6 +468,41 @@ function renderEnvs(c){
 
 function fmtDate(s){ return parse(s).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}); }
 
+let editDraft = null;
+function editForm(c, x){
+  const d = editDraft;
+  const inp = (id, label, type, key, extra) => el('label',{}, label, el('input',Object.assign({id:'ed-'+id, type, value:d[key], oninput:ev => { d[key] = ev.target.value; }}, extra||{})));
+  const sel = el('select',{id:'ed-env', onchange:ev => { d.env = ev.target.value; }}, c.list.map(e => el('option',{value:e.id, selected:e.id === d.env, text:e.name})));
+  const payBtn = (v, t) => el('button',{type:'button','aria-pressed':String(d.pay === v), text:t, onclick:ev => { d.pay = v; ev.target.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === ev.target))); }});
+  const msg = el('p',{class:'em',id:'ed-msg',text:d.msg || ''});
+  return el('li',{class:'editing',style:'--c:'+colorOf(c.list, x.env)}, el('div',{class:'ef'},
+    el('div',{class:'r2'}, inp('amount','Amount (XCD)','number','amount',{inputmode:'decimal',step:'0.01',min:'0'}), inp('date','Date','date','date')),
+    el('label',{}, 'Envelope', sel),
+    el('div',{class:'r2'}, inp('where','Where','text','where'), inp('what','What','text','what')),
+    inp('note','Comment (optional)','text','note'),
+    el('div',{class:'seg',role:'group','aria-label':'Paid by'}, payBtn('card','Card'), payBtn('cash','Cash')),
+    msg,
+    el('div',{class:'acts'}, el('button',{type:'button',text:'Cancel',onclick:() => { editDraft = null; render(); }}), el('button',{type:'button',class:'ok',text:'Save changes',onclick:() => saveEdit(x)}))));
+}
+async function saveEdit(x){
+  const d = editDraft;
+  const amt = parseFloat(String(d.amount).replace(',', '.'));
+  const bad = m => { d.msg = m; const e = $('ed-msg'); if (e) e.textContent = m; };
+  if (!(amt > 0)) return bad('Enter an amount above 0.');
+  if (!d.what.trim()) return bad('Write what you bought.');
+  if (!validDate(d.date)) return bad('Pick a date.');
+  const y = {...x, amount:r2(amt), env:d.env, where:d.where.trim(), what:d.what.trim(), pay:d.pay, date:d.date};
+  delete y.local;
+  if (d.note.trim()) y.note = d.note.trim(); else delete y.note;
+  if (x.cur === 'USD' && r2(amt) !== r2(Number(x.amount))){ y.cur = 'XCD'; delete y.orig; }
+  if (y.env !== 'other'){ delete y.flag; delete y.from; }
+  try { await saveEntry(y); } catch (e) { return bad("Couldn't save. Check your connection and try again."); }
+  editDraft = null;
+  const dd = parse(d.date); view = new Date(dd.getFullYear(), dd.getMonth(), 1);
+  setStatus('Updated '+money(y.amount)+' ('+y.what+').');
+  render();
+}
+
 function renderHistory(c){
   const host = $('hist');
   if (!c.month.length){
@@ -470,6 +516,7 @@ function renderHistory(c){
     const sum = items.reduce((s,x) => s + Number(x.amount), 0);
     out.push(el('div',{class:'dh'}, el('span',{text:fmtDate(d)}), el('span',{text:money(sum)})));
     out.push(el('ul',{class:'rows'}, items.map(x => {
+      if (editDraft && editDraft.id === x.id) return editForm(c, x);
       const name = c.by[x.env]?.e?.name || x.env;
       const from = x.flag && x.from && c.by[x.from] ? c.by[x.from].e.name : '';
       return el('li',{style:'--c:'+colorOf(c.list, x.env)},
@@ -477,7 +524,7 @@ function renderHistory(c){
         el('div',{class:'ra',text:'-'+money(Number(x.amount))}),
         el('div',{class:'rd',text:[x.where, x.what].filter(Boolean).join(' · ')+(x.cur === 'USD' && x.orig ? ' (USD '+money(Number(x.orig))+')' : '')}),
         x.note ? el('div',{class:'rn',text:x.note}) : null,
-        el('button',{type:'button',class:'rm',text:'Remove',onclick:ev => rmClick(ev, x)}));
+        el('div',{class:'rb'}, el('button',{type:'button',class:'rm',text:'Edit',onclick:() => { editDraft = {id:x.id, amount:String(x.amount), env:x.env, where:x.where||'', what:x.what||'', note:x.note||'', pay:x.pay === 'cash' ? 'cash' : 'card', date:x.date, msg:''}; render(); }}), el('button',{type:'button',class:'rm',text:'Remove',onclick:ev => rmClick(ev, x)})));
     })));
   }
   host.replaceChildren(...out);
