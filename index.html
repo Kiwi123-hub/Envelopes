@@ -94,6 +94,15 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:6px;min-width:0}
 .qp button:active{background:var(--head)}
 .qg{flex-basis:100%;margin-top:4px;font-size:.68rem;font-weight:800;color:var(--mute);letter-spacing:.05em;text-transform:uppercase}
 .qg:first-child{margin-top:0}
+.qhead{display:flex;justify-content:space-between}
+.qwrap{display:flex;gap:8px;align-items:flex-start}
+.qwrap .qp{flex:1;min-width:0;gap:5px}
+.qwrap .qp button{min-height:30px;padding:0 9px;font-size:.78rem}
+.qwrap .qg{margin-top:2px}
+.ep{display:flex;flex-direction:column;gap:5px;width:84px;flex:none}
+.ep button{min-height:32px;padding:0 4px 0 7px;border-radius:7px;border:1px solid var(--line);border-left:5px solid var(--c);background:var(--field);font-size:.74rem;font-weight:700;text-align:left;line-height:1.05}
+.ep button[data-env=other][aria-pressed=true]{background:var(--over);border-color:var(--over);color:#fff}
+.ep button[aria-pressed=true]{background:var(--c);border-color:var(--c);color:var(--ink)}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .hintline{margin:0;font-size:.8rem;color:var(--mute)}
 .hintline.bad{color:var(--warn);font-weight:700}
@@ -188,26 +197,18 @@ textarea{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--li
       </div>
     </div>
     <div class="field">
-      <span class="lbl" id="qpl">Quick picks</span>
-      <div class="qp" id="quick" role="group" aria-labelledby="qpl"></div>
-    </div>
-    <div class="field">
-      <label for="envSel">Envelope</label>
-      <select id="envSel"></select>
+      <div class="qhead"><span class="lbl" id="qpl">Quick picks</span><span class="lbl" id="epl">Envelope</span></div>
+      <div class="qwrap">
+        <div class="qp" id="quick" role="group" aria-labelledby="qpl"></div>
+        <div class="ep" id="envPick" role="group" aria-labelledby="epl"></div>
+      </div>
+      <select id="envSel" hidden></select>
       <p class="hintline" id="ruleHint" hidden></p>
     </div>
-    <div class="two">
-      <div class="field">
-        <label for="where">Where</label>
-        <input id="where" type="text" list="stores" placeholder="James Store, Savers, market">
-        <datalist id="stores">
-          <option value="James Store"><option value="Savers"><option value="Best Price (Roseau)"><option value="Fresh Market"><option value="S-Mart"><option value="Malcolm Stephen and Son"><option value="Saturday market"><option value="Jollys pharmacy"><option value="Corner Chinese store"><option value="Water's Edge cafe">
-        </datalist>
-      </div>
-      <div class="field">
-        <label for="what">What you bought</label>
-        <input id="what" type="text" placeholder="Milk 2L, bread">
-      </div>
+    <input id="where" type="hidden">
+    <div class="field">
+      <label for="what">What you bought</label>
+      <input id="what" type="text" placeholder="Milk 2L, bread">
     </div>
     <div class="field">
       <label for="note">Comment (optional)</label>
@@ -467,6 +468,7 @@ function renderSelect(list){
   s.replaceChildren(...list.map(e => el('option',{value:e.id, text:e.name})));
   if (!list.some(e => e.id === sel)) sel = list[0] ? list[0].id : '';
   s.value = sel;
+  if ($('envPick')) renderEnvPick();
 }
 
 function hint(){
@@ -774,21 +776,28 @@ $('asOther').addEventListener('click', () => { const f = readForm(); if (f.amt >
 $('alertEdit').addEventListener('click', () => { hideAlert(); $('what').focus(); });
 $('what').addEventListener('input', () => { hint(); hideAlert(); });
 let qWhat = '', qPay = false;
+const SHORT = {roseau:'Roseau', market:'Market', midweek:'Midweek', kgtrips:'Bus', activity:'Activity', other:'Off-plan'};
+function renderEnvPick(){
+  const list = envList();
+  $('envPick').replaceChildren(...list.map(x => el('button',{type:'button','aria-pressed':String(x.id === sel), style:'--c:'+colorOf(list, x.id), text:SHORT[x.id] || x.name, 'data-env':x.id, onclick:() => { sel = x.id; $('envSel').value = sel; renderEnvPick(); hint(); hideAlert(); }})));
+}
 function renderQuick(){
   const out = []; let grp = '';
   QUICK.forEach(q => {
     if (q.g !== grp){ grp = q.g; out.push(el('span',{class:'qg',text:grp})); }
     out.push(el('button',{type:'button', onclick:() => {
     if (q.env && envList().some(e => e.id === q.env)){ sel = q.env; $('envSel').value = sel; }
+    renderEnvPick();
     $('where').value = q.where || '';
     if (qWhat && $('what').value === qWhat) $('what').value = '';
     if (q.what){ $('what').value = q.what; qWhat = q.what; } else qWhat = '';
     if (q.pay){ setPay(q.pay); qPay = true; } else if (qPay){ setPay('card'); qPay = false; }
     hint(); hideAlert(); showFormMsg('');
     ($('amount').value ? $('what') : $('amount')).focus();
-  }, text:q.t}));
+  }}, q.t));
   });
   $('quick').replaceChildren(...out);
+  renderEnvPick();
 }
 $('envSel').addEventListener('change', ev => { sel = ev.target.value; hint(); hideAlert(); });
 
