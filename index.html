@@ -96,6 +96,7 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:6px;min-width:0}
 .rt{font-weight:600;font-size:.9rem}
 .tag{font-size:.64rem;font-weight:800;padding:1px 7px;border-radius:99px;background:var(--head);color:var(--mute);margin-left:4px;vertical-align:1px}
 .tag.flag{background:color-mix(in srgb,var(--over) 14%,var(--bg));color:var(--over)}
+.rn{grid-column:1;color:var(--mute);font-size:.76rem;font-style:italic;overflow-wrap:anywhere}
 .rd{grid-column:1;color:var(--mute);font-size:.8rem;overflow-wrap:anywhere}
 .ra{grid-column:2;grid-row:1;text-align:right;font-weight:800;font-size:.92rem;font-variant-numeric:tabular-nums}
 .rm{grid-column:2;grid-row:2;justify-self:end;border:0;background:none;color:var(--mute);font-size:.74rem;text-decoration:underline;padding:2px 2px;min-height:28px}
@@ -172,6 +173,10 @@ textarea{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--li
         <label for="what">What you bought</label>
         <input id="what" type="text" placeholder="Milk 2L, bread">
       </div>
+    </div>
+    <div class="field">
+      <label for="note">Comment (optional)</label>
+      <input id="note" type="text" placeholder="Any extra info: gift for, went early, brand">
     </div>
     <div class="two">
       <fieldset>
@@ -457,6 +462,7 @@ function renderHistory(c){
         el('div',{class:'rt'}, el('span',{text:name}), el('span',{class:'tag',text:x.pay === 'cash' ? 'Cash' : 'Card'}), x.flag ? el('span',{class:'tag flag',text:'Off-plan'+(from ? ' · not '+from : '')}) : null),
         el('div',{class:'ra',text:'-'+money(Number(x.amount))}),
         el('div',{class:'rd',text:[x.where, x.what].filter(Boolean).join(' · ')+(x.cur === 'USD' && x.orig ? ' (USD '+money(Number(x.orig))+')' : '')}),
+        x.note ? el('div',{class:'rn',text:x.note}) : null,
         el('button',{type:'button',class:'rm',text:'Remove',onclick:ev => rmClick(ev, x)}));
     })));
   }
@@ -542,12 +548,14 @@ function readForm(){
   const what = $('what').value.trim();
   const where = $('where').value.trim();
   const date = dateTouched && $('date').value ? $('date').value : ymd(new Date());
-  return {amt, what, where, date};
+  const note = $('note').value.trim();
+  return {amt, what, where, date, note};
 }
 
 async function commit(env, f, flagFrom){
   const amount = r2(cur === 'USD' ? f.amt * RATE : f.amt);
   const entry = {id:'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), date:f.date, env, amount, cur, where:f.where, what:f.what, pay, created:new Date().toISOString()};
+  if (f.note) entry.note = f.note;
   if (cur === 'USD') entry.orig = r2(f.amt);
   if (flagFrom){ entry.flag = true; entry.from = flagFrom; }
   const btn = $('save'); btn.disabled = true;
@@ -570,7 +578,7 @@ async function commit(env, f, flagFrom){
   if (!e.offplan && Number(e.monthly) > 0){ const left = e.monthly - mm; msg += left >= 0 ? ' '+money(left)+' left this month.' : ' Over by '+money(-left)+' this month.'; }
   if (Number(e.weekly) > 0) msg += ' This week '+money(ww)+' of '+money(e.weekly)+'.';
   setStatus(msg);
-  $('amount').value = ''; $('what').value = '';
+  $('amount').value = ''; $('what').value = ''; $('note').value = '';
   dateTouched = false; $('date').value = ymd(new Date());
   showFormMsg(''); hideAlert(); hint();
   if (db) render();
@@ -636,6 +644,7 @@ function tsv(){
     let notes = 'Envelope: '+env+'; paid by '+(x.pay === 'cash' ? 'cash' : 'card');
     if (x.env === 'roseau') notes += ' [Excl:Weekly]';
     if (x.flag) notes += '; off-plan, not allowed in '+(c.by[x.from]?.e?.name || x.from || 'its envelope');
+    if (x.note) notes += '; '+x.note;
     return [x.date, cat, [x.where, x.what].filter(Boolean).join(' - '), Number(x.amount).toFixed(2), '', '', t, notes].map(clean).join('\t');
   }).join('\n');
 }
@@ -644,12 +653,12 @@ function csvAll(){
   const list = envList(), nm = {}; list.forEach(e => nm[e.id] = e.name);
   const q = v => '"'+String(v ?? '').replace(/"/g,'""')+'"';
   const rows = allEntries().slice().sort((a,b) => a.date < b.date ? 1 : a.date > b.date ? -1 : String(b.created||'').localeCompare(String(a.created||'')));
-  const head = ['Date','Time','Envelope','Category','Where','What','Amount XCD','Paid by','Currency entered','Original amount','Off-plan','Not allowed in','ID'];
+  const head = ['Date','Time','Envelope','Category','Where','What','Amount XCD','Paid by','Currency entered','Original amount','Off-plan','Not allowed in','Comment','ID'];
   const lines = [head.map(q).join(',')];
   for (const x of rows){
     let t = '';
     if (x.created){ const d = new Date(x.created); if (!isNaN(d)) t = pad(d.getHours())+':'+pad(d.getMinutes()); }
-    lines.push([x.date, t, nm[x.env] || x.env, GROCERY_ENVS.includes(x.env) ? 'Groceries' : 'Other', x.where, x.what, Number(x.amount).toFixed(2), x.pay === 'cash' ? 'Cash' : 'Card', x.cur || 'XCD', x.orig != null ? x.orig : '', x.flag ? 'yes' : '', x.flag ? (nm[x.from] || x.from || '') : '', x.id].map(q).join(','));
+    lines.push([x.date, t, nm[x.env] || x.env, GROCERY_ENVS.includes(x.env) ? 'Groceries' : 'Other', x.where, x.what, Number(x.amount).toFixed(2), x.pay === 'cash' ? 'Cash' : 'Card', x.cur || 'XCD', x.orig != null ? x.orig : '', x.flag ? 'yes' : '', x.flag ? (nm[x.from] || x.from || '') : '', x.note || '', x.id].map(q).join(','));
   }
   return {text: lines.join('\r\n'), n: rows.length};
 }
