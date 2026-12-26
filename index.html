@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Envelopes">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-:root{--bg:#ffffff;--ink:#14162b;--mute:#6a6f88;--line:#e7e9f2;--head:#eef0f6;--field:#f4f5fa;--btn:#2b2f55;--btn-ink:#ffffff;--ok:#14935f;--warn:#b86a00;--over:#d63a4a;--track:#e9ebf5;--e1:#14c4ae;--e2:#ffb02e;--e3:#4c9bff;--e4:#ff6fa5;--e5:#9a7dff;--e6:#ff6459;--e7:#6fd16b;--e8:#b8a21f;--e9:#7a8aa6;--f:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;color-scheme:light}
+:root{--bg:#ffffff;--ink:#14162b;--mute:#6a6f88;--line:#e7e9f2;--head:#eef0f6;--field:#f4f5fa;--btn:#2b2f55;--btn-ink:#ffffff;--ok:#14935f;--warn:#b86a00;--over:#d63a4a;--track:#e9ebf5;--e1:#14c4ae;--e2:#ffb02e;--e3:#4c9bff;--e4:#ff6fa5;--e5:#9a7dff;--e6:#ff6459;--e7:#6fd16b;--e8:#b8a21f;--e9:#7a8aa6;--e10:#c9763a;--e11:#e0b72c;--e12:#2f8f7a;--e13:#d4559c;--f:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#0f1120;--ink:#eceefb;--mute:#9a9fba;--line:#262942;--head:#1a1d33;--field:#1a1d33;--btn:#8e82ff;--btn-ink:#0c0a2a;--ok:#4fd39a;--warn:#f0b255;--over:#ff7f8c;--track:#262942;color-scheme:dark}}
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -100,6 +100,20 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:6px;min-width:0}
 .wbox input{width:64px;min-height:32px;padding:0 8px;text-align:center}
 #prodPick button{min-height:32px;padding:0 11px;border-radius:99px;border:1px solid var(--line);background:var(--field);font-size:.8rem;font-weight:700}
 #prodPick button[data-on]{background:var(--e2);border-color:var(--e2)}
+.wire{margin:6px 0}
+#recvWrap[hidden]{display:none}
+.rates{display:flex;gap:10px;margin-top:6px}
+.rt1{flex:1;display:flex;flex-direction:column;gap:3px;font-size:.74rem;font-weight:700;color:var(--mute)}
+.rt1 input{min-height:34px;padding:0 8px}
+.wire .cnt{display:flex;align-items:center;gap:8px}
+.wire .cnt label{flex:1}
+.wire .cnt input{width:96px;flex:none}
+.wl{list-style:none;margin:4px 0;padding:0;font-size:.84rem}
+.wl li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.wl li.tot{font-weight:800;border-bottom:1px solid var(--line)}
+.wl li.neg{color:var(--over)}
+.wl li.dim{color:var(--mute)}
+.fxh{margin:16px 0 4px;font-size:.78rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
 .qhead{display:flex;justify-content:space-between}
 .qwrap{display:flex;gap:8px;align-items:flex-start}
 .qwrap .qp{flex:1;min-width:0;gap:5px}
@@ -224,12 +238,17 @@ textarea{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--li
       <label for="note">Comment (optional)</label>
       <input id="note" type="text" placeholder="Any extra info: gift for, went early, brand">
     </div>
+    <div class="field" id="recvWrap" hidden>
+      <label for="recv">Received at Freedom, USD (optional)</label>
+      <input id="recv" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Fill in when the wire arrives">
+    </div>
     <div class="two">
       <fieldset>
         <legend>Paid by</legend>
         <div class="seg" role="group" aria-label="Paid by">
           <button type="button" id="payCard" aria-pressed="true">Card</button>
           <button type="button" id="payCash" aria-pressed="false">Cash</button>
+          <button type="button" id="payFund" aria-pressed="false" hidden>Reimbursed</button>
         </div>
       </fieldset>
       <div class="field">
@@ -297,6 +316,10 @@ const DEFAULTS = [
   {id:'assel', name:'Assel', monthly:200, weekly:0, order:5.2, hint:'Assel, 200 a month.'},
   {id:'gym', name:'Gym', monthly:400, weekly:0, order:5.3, hint:'Monthly gym payment, 400.'},
   {id:'activity', name:'Family activity', monthly:207.59, weekly:0, order:5.5, hint:'Outings, entry fees, food out, kids things. Name each one.'},
+  {id:'rent', name:'Rent', monthly:1358.45, weekly:0, order:7, fixed:true, usd:500, hint:'500 USD a month.'},
+  {id:'electricity', name:'Electricity', monthly:300, weekly:0, order:7.1, fixed:true, hint:'Budgeted 300. The real bill varies.'},
+  {id:'wire', name:'Wire (savings)', monthly:9209.15, weekly:0, order:7.2, fixed:true, usd:3389.58, hint:'Sent every 2 months, commission paid by the sender. Freedom Bank divides it.'},
+  {id:'kindergarten', name:'Kindergarten', monthly:400, weekly:0, order:7.3, fixed:true, hint:'400 a month from January 2027 (200 before).'},
   {id:'other', name:'Other (off-plan)', monthly:0, weekly:0, order:6, offplan:true, hint:'Anything bought outside the rules. Name the item.'}
 ];
 const OK_MIDWEEK = /milk|bread|sugar|fruit|apple|banana|orange|lime|lemon|mango|grape|pear|melon|papaya|pineapple|ananas|guava|plum|berr|молок|хлеб|сахар|фрукт|яблок|банан|апельсин|лайм|груш|арбуз|ананас|булк/i;
@@ -316,6 +339,10 @@ const QUICK = [
   {g:'Picard', t:'Pizza', env:'activity', where:'Pizza', what:'Pizza'},
   {g:'Market', t:'Fruits/Veggies', env:'market', where:'Saturday market', what:'Fruits and veggies'},
   {g:'Market', t:'Cafe', env:'market', where:'Cafe', what:'Cafe'},
+  {g:'Fixed', t:'Rent', env:'rent', cur:'USD', amt:500, what:'Rent'},
+  {g:'Fixed', t:'Electricity', env:'electricity', what:'Electricity bill'},
+  {g:'Fixed', t:'Kindergarten', env:'kindergarten', what:'Kindergarten fee'},
+  {g:'Fixed', t:'Wire (savings)', env:'wire', cur:'USD', amt:() => wireState().next || '', what:'Wire: savings and mortgage'},
   {g:'Other', t:'Bus', env:'kgtrips', pay:'cash'},
   {g:'Other', t:'Taxi', where:'Taxi', what:'Taxi'},
   {g:'Other', t:'Gym', env:'gym', where:'Gym', what:'Gym fee'},
@@ -371,23 +398,23 @@ function allEntries(){
   for (const x of dbEntries.concat(localEntries)){ if (seen.has(x.id)) continue; seen.add(x.id); out.push(x); }
   return out.filter(x => validDate(x.date) && Number.isFinite(Number(x.amount)));
 }
-const COLORS = {roseau:1, market:2, midweek:3, kgtrips:4, personal:5, assel:8, gym:9, other:6, activity:7};
+const COLORS = {kindergarten:13, rent:10, electricity:11, wire:12, roseau:1, market:2, midweek:3, kgtrips:4, personal:5, assel:8, gym:9, other:6, activity:7};
 const colorOf = (list, id) => { if (COLORS[id]) return 'var(--e'+COLORS[id]+')'; const i = list.findIndex(e => e.id === id); return 'var(--e'+(((i < 0 ? 5 : i) % 7)+1)+')'; };
 
 function calc(){
   const mk = view.getFullYear()+'-'+pad(view.getMonth()+1);
   const ws = ymd(weekStart(new Date())), we = ymd(addDays(parse(ws),6));
-  const list = envList(), by = {};
-  list.forEach(e => by[e.id] = {e, spent:0, card:0, cash:0, week:0, items:[]});
+  const list = envList().map(e => e.id === 'kindergarten' && mk < '2027-01' ? {...e, monthly:200} : e), by = {};
+  list.forEach(e => by[e.id] = {e, spent:0, card:0, cash:0, fund:0, week:0, items:[]});
   const month = [];
   for (const x of allEntries()){
     const amt = Number(x.amount);
-    if (!by[x.env]) by[x.env] = {e:{id:x.env, name:x.env, monthly:0, weekly:0}, spent:0, card:0, cash:0, week:0, items:[]};
+    if (!by[x.env]) by[x.env] = {e:{id:x.env, name:x.env, monthly:0, weekly:0}, spent:0, card:0, cash:0, fund:0, week:0, items:[]};
     const b = by[x.env];
     if (x.date >= ws && x.date <= we) b.week += amt;
     if (x.date.startsWith(mk)){
       b.spent += amt; b.items.push(x);
-      if (x.pay === 'cash') b.cash += amt; else b.card += amt;
+      if (x.pay === 'cash') b.cash += amt; else if (x.pay === 'fund') b.fund += amt; else b.card += amt;
       month.push(x);
     }
   }
@@ -404,17 +431,19 @@ function renderSummary(c, total, spent, card, cash, off){
   ln.textContent = left < 0 ? '-'+money(-left) : money(left);
   ln.classList.toggle('neg', left < 0);
   $('sSplit').textContent = 'Spent '+money(spent)+' · Card '+money(card)+' · Cash '+money(cash)+' · Off-plan '+money(off);
-  const segs = c.list.map(e => ({e, v:c.by[e.id].spent})).filter(s => s.v > 0);
+  const segs = c.list.filter(e => !e.fixed).map(e => ({e, v:c.by[e.id].spent})).filter(s => s.v > 0);
   const base = Math.max(total, spent, 1);
   $('stack').replaceChildren(...segs.map(s => el('span',{style:'width:'+(s.v/base*100)+'%;background:'+colorOf(c.list, s.e.id), title:s.e.name+' '+money(s.v)})));
   $('stack').setAttribute('aria-label', spent > 0 ? 'Spent '+money(spent)+' of '+money(total)+' this month' : 'Nothing spent yet this month');
 }
 
+const payName = p => p === 'cash' ? 'Cash' : p === 'fund' ? 'Reimbursed' : 'Card';
+const fundRec = () => (db ? dbEnvs : localEnvs)['_fund'] || {};
 const handRec = () => (db ? dbEnvs : localEnvs)['_hand'] || {};
 function spentSince(pay, at){
   if (!at) return 0;
   let t = 0;
-  for (const x of allEntries()){ if ((x.pay === 'cash') === (pay === 'cash') && x.created && x.created > at) t += Number(x.amount); }
+  for (const x of allEntries()){ if (x.pay !== 'fund' && (x.pay === 'cash') === (pay === 'cash') && x.created && x.created > at) t += Number(x.amount); }
   return r2(t);
 }
 async function setHand(kind, raw){
@@ -446,8 +475,8 @@ function renderHand(c){
     return el('div',{class:'hrow'}, el('span',{class:'hn',text:label}), el('span',{class:'hv',text:now == null ? '–' : money(now)}), ...small,
       el('div',{class:'hin'}, el('input',{id, type:'number', inputmode:'decimal', step:'0.01', min:'0', placeholder:'Count now', 'aria-label':label+' now', onkeydown:ev => { if (ev.key === 'Enter') { ev.preventDefault(); setHand(kind, ev.target.value); } }}), el('button',{type:'button',text:'Set',onclick:() => setHand(kind, $(id).value)})));
   };
-  const envCash = c.list.filter(e => !e.offplan && e.counted != null && e.counted !== '').reduce((s,e) => s + Number(e.counted), 0);
-  const anyCounted = c.list.some(e => !e.offplan && e.counted != null && e.counted !== '');
+  const envCash = c.list.filter(e => !e.offplan && !e.fixed && e.counted != null && e.counted !== '').reduce((s,e) => s + Number(e.counted), 0);
+  const anyCounted = c.list.some(e => !e.offplan && !e.fixed && e.counted != null && e.counted !== '');
   const keep = {}; ['hin-cash','hin-card'].forEach(i => { const n = $(i); if (n) keep[i] = [n.value, document.activeElement === n]; });
   host.replaceChildren(
     row('cash','Cash in hand', now => anyCounted ? el('small',{class:(now != null && Math.abs(envCash - now) >= 0.01) ? 'bad' : '', text:'Envelope cash counts add up to '+money(envCash)+(now != null ? (Math.abs(envCash - now) < 0.01 ? ' (matches).' : ' ('+money(Math.abs(envCash - now))+(envCash < now ? ' less' : ' more')+' than tracked).') : '.')}) : el('small',{text:'Count the cash in each envelope below and they will add up here.'})),
@@ -458,9 +487,9 @@ function renderHand(c){
 function render(){
   const c = calc();
   $('mlabel').textContent = view.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
-  const total = c.list.reduce((s,e) => s + (Number(e.monthly)||0), 0);
+  const total = c.list.filter(e => !e.fixed).reduce((s,e) => s + (Number(e.monthly)||0), 0);
   let spent = 0, card = 0, cash = 0;
-  for (const k in c.by){ spent += c.by[k].spent; card += c.by[k].card; cash += c.by[k].cash; }
+  for (const k in c.by){ if (c.by[k].e.fixed) continue; spent += c.by[k].spent; card += c.by[k].card; cash += c.by[k].cash; }
   const off = c.list.filter(e => e.offplan).reduce((s,e) => s + c.by[e.id].spent, 0);
   renderSummary(c, total, spent, card, cash, off);
   renderHand(c);
@@ -491,15 +520,84 @@ function hint(){
   h.textContent = bad ? "That doesn't look like milk, bread, sugar or fruit. Saving it will file it under Other (off-plan)." : 'Midweek store allows only milk, bread, sugar and fruit. Name the item.';
 }
 
+const WIRE = {plan:3389.58, saving:3000, mortgageKzt:135000, tuitionRub:4400, tuitionFeeKzt:3000, fee:65, start:'2027-01'};
+const wireRec = () => (db ? dbEnvs : localEnvs)['_wire'] || {};
+const wireRates = () => { const r = wireRec(); return {kzt: Number(r.kzt) || 470, rub: Number(r.rub) || 80}; };
+const both = x => money(x)+' XCD · '+money(x / RATE)+' USD';
+function wireState(){
+  const now = new Date(), cm = now.getFullYear()+'-'+pad(now.getMonth()+1);
+  const months = [];
+  if (cm >= WIRE.start){
+    let [y,m] = WIRE.start.split('-').map(Number); const [cy,cn] = cm.split('-').map(Number);
+    while (y < cy || (y === cy && m <= cn)){ months.push(y+'-'+pad(m)); m++; if (m > 12){ m = 1; y++; } }
+  }
+  const list = envList(), all = allEntries();
+  const fixedIds = new Set(list.filter(e => e.fixed).map(e => e.id));
+  const spentEM = {};
+  for (const x of all){ if (fixedIds.has(x.env)) continue; const k = x.date.slice(0,7)+'|'+x.env; spentEM[k] = (spentEM[k] || 0) + Number(x.amount); }
+  let overX = 0;
+  for (const mo of months) for (const e of list){ if (e.fixed) continue; overX += Math.max(0, (spentEM[mo+'|'+e.id] || 0) - (Number(e.monthly) || 0)); }
+  const wires = all.filter(x => x.env === 'wire');
+  const sentUsd = wires.reduce((t,x) => t + (x.cur === 'USD' && x.orig ? Number(x.orig) : Number(x.amount) / RATE), 0);
+  const gross = months.length * WIRE.plan - overX / RATE;
+  const pending = gross - sentUsd - wires.length * WIRE.fee;
+  const next = Math.max(0, r2(pending - WIRE.fee));
+  return {months, overX, wires, sentUsd, gross, pending, next};
+}
+function wireBox(b){
+  const st = wireState(), rt = wireRates();
+  const usd = x => money(x)+' USD';
+  const row = (k, v, cls) => el('li',{class:cls||''}, el('span',{text:k}), el('span',{text:v}));
+  const rate = (id, label, val) => el('label',{class:'rt1'}, label, el('input',{type:'number', inputmode:'decimal', step:'0.01', min:'0', value:String(val), onchange:ev => { const v = parseFloat(ev.target.value); if (v > 0) saveEnv('_wire', {...wireRec(), id:'_wire', [id]:v}); }}));
+  const items = [];
+  if (!st.months.length){
+    items.push(row('Starts', 'January 2027'), row('Planned per month', both(WIRE.plan * RATE)));
+  } else {
+    const k = Math.max(1, Math.round(st.pending / WIRE.plan));
+    const mort = WIRE.mortgageKzt / rt.kzt, tui = WIRE.tuitionRub / rt.rub + WIRE.tuitionFeeKzt / rt.kzt;
+    const sav = st.next - k * (mort + tui);
+    const mn = d => parse(d+'-01').toLocaleDateString('en-GB',{month:'short', year:'numeric'});
+    const n0 = x => Math.round(x).toLocaleString('en-US');
+    items.push(
+      row('Counting from', mn(st.months[0])+' · '+st.months.length+' month'+(st.months.length > 1 ? 's' : '')),
+      row('Planned', both(st.months.length * WIRE.plan * RATE)),
+      st.overX > 0.005 ? row('Overspent', '-'+both(st.overX), 'neg') : null,
+      st.wires.length ? row('Already sent', both(st.sentUsd * RATE)) : null,
+      row('Commission (you pay)', '-'+usd(WIRE.fee)),
+      row('Wire now', both(st.next * RATE), 'tot'),
+      ...(st.next <= 0 ? [] : [row('Mortgage x'+k+' · '+n0(WIRE.mortgageKzt * k)+' KZT', usd(mort * k)),
+      row('Tuition x'+k+' · '+n0(WIRE.tuitionRub * k)+' RUB + '+n0(WIRE.tuitionFeeKzt * k)+' KZT', usd(tui * k)),
+      row('Savings', usd(sav), 'tot'),
+      row('vs target '+money(WIRE.saving * k)+' USD', (sav - WIRE.saving * k >= 0 ? '+' : '-')+usd(Math.abs(sav - WIRE.saving * k)), sav - WIRE.saving * k >= 0 ? 'dim' : 'neg')]));
+    const last = st.wires.slice().sort((x,y) => String(y.created||y.date).localeCompare(String(x.created||x.date)))[0];
+    if (last){
+      const sent = last.cur === 'USD' && last.orig ? Number(last.orig) : Number(last.amount) / RATE;
+      items.push(row('Last wire '+fmtDate(last.date), usd(sent)+(last.recv ? ' · received '+usd(last.recv)+' · charges '+usd(sent - last.recv) : '')));
+    }
+  }
+  return el('div',{class:'wire'}, el('ul',{class:'wl'}, items.filter(Boolean)), el('div',{class:'rates'}, rate('kzt','KZT per USD', rt.kzt), rate('rub','RUB per USD', rt.rub)));
+}
+function fundBox(b){
+  const f = fundRec(), rec = Number(f.received) || 0;
+  const used = allEntries().filter(x => x.pay === 'fund').reduce((t,x) => t + Number(x.amount), 0);
+  const left = r2(rec - used);
+  const id = 'fundin';
+  return el('div',{class:'wire'},
+    el('p',{}, el('b',{text:'Reimbursement fund'})),
+    el('ul',{class:'wl'}, el('li',{}, el('span',{text:'Received'}), el('span',{text:money(rec)})), el('li',{}, el('span',{text:'Paid from it'}), el('span',{text:money(used)})), el('li',{class:'tot'}, el('span',{text:'Left in fund'}), el('span',{text:money(left)}))),
+    el('div',{class:'cnt'}, el('label',{for:id,text:'Reimbursement received'}),
+      el('input',{id, type:'number', inputmode:'decimal', step:'0.01', min:'0', placeholder:'0.00'}),
+      el('button',{type:'button',class:'ok',text:'Add',onclick:() => { const v = parseFloat($(id).value); if (v > 0) saveEnv('_fund', {...fundRec(), id:'_fund', received:r2(rec + v)}); }})));
+}
 function envRow(e, b, color){
   const hasBudget = Number(e.monthly) > 0;
   const pct = hasBudget ? b.spent / e.monthly : (b.spent > 0 ? 1 : 0);
-  const st = e.offplan ? (b.spent > 0 ? 'over' : 'ok') : state(pct, hasBudget || b.spent > 0);
+  const st = e.fixed ? 'ok' : e.offplan ? (b.spent > 0 ? 'over' : 'ok') : state(pct, hasBudget || b.spent > 0);
   const left = (Number(e.monthly)||0) - b.spent;
-  const leftText = e.offplan ? '–' : (left < 0 ? '-'+money(-left) : money(left));
+  const leftText = e.offplan ? '–' : e.fixed ? (e.id === 'wire' ? (wireState().months.length ? Math.round(wireState().next * RATE).toLocaleString('en-US') : '–') : left <= 0.005 ? 'Paid' : money(left)) : (left < 0 ? '-'+money(-left) : money(left));
   const wkOver = Number(e.weekly) > 0 && b.week > e.weekly;
   const isOpen = !!openEnv[e.id];
-  const sub = Number(e.weekly) > 0 ? el('small',{class:wkOver ? 'bad' : '', text:'wk '+money(b.week)+' / '+money(e.weekly)}) : null;
+  const sub = Number(e.weekly) > 0 ? el('small',{class:wkOver ? 'bad' : '', text:'wk '+money(b.week)+' / '+money(e.weekly)}) : (e.id === 'wire' ? el('small',{text:wireState().months.length ? 'Wire now USD '+money(wireState().next) : 'Starts Jan 2027'}) : e.usd ? el('small',{text:'USD '+money(e.usd)}) : null);
   const head = el('button',{type:'button', class:'erow '+st, 'aria-expanded':String(isOpen), 'aria-label':e.name+', '+(e.offplan ? 'spent '+money(b.spent) : leftText+' left'),
     onclick:() => { openEnv[e.id] = !openEnv[e.id]; render(); }},
     el('span',{class:'nm'}, e.name, sub),
@@ -511,7 +609,9 @@ function envRow(e, b, color){
   if (isOpen){
     const d = [];
     if (e.hint) d.push(el('p',{text:e.hint}));
-    d.push(el('p',{text:'Card '+money(b.card)+' · Cash '+money(b.cash)+(e.offplan ? '' : ' · '+(st === 'over' ? 'Over budget' : st === 'warn' ? 'Nearly used' : 'On track'))}));
+    if (e.id === 'wire') d.push(wireBox(b));
+    if (e.id === 'kindergarten') d.push(fundBox(b));
+    d.push(el('p',{text:'Card '+money(b.card)+' · Cash '+money(b.cash)+((e.offplan || e.fixed) ? '' : ' · '+(st === 'over' ? 'Over budget' : st === 'warn' ? 'Nearly used' : 'On track'))}));
     if (b.items.length && Number(e.weekly) > 0){
       const its = b.items.slice().sort((x,y) => x.date < y.date ? 1 : x.date > y.date ? -1 : String(y.created||'').localeCompare(String(x.created||'')));
       const wks = new Map();
@@ -527,14 +627,14 @@ function envRow(e, b, color){
         d.push(el('button',{type:'button',class:'wkh sm','aria-expanded':String(open),onclick:ev => { ev.stopPropagation(); openWk[ok] = !open; render(); }},
           el('div',{class:'l1'}, el('span',{}, el('i',{text:open ? '▾' : '▸'}), range, k === nowK ? el('em',{text:'this week'}) : null), el('span',{class:wkSpent > e.weekly ? 'ovx' : '', text:money(wkSpent)+' / '+money(e.weekly).replace('.00','')}))));
         if (open) d.push(el('ul',{class:'sl','aria-label':'Spendings in '+e.name+', week '+range}, arr.map(x => el('li',{},
-          el('span',{class:'sd'}, [x.where, x.what].filter(Boolean).join(' · '), ' ', el('small',{text:fmtDate(x.date)+' · '+(x.pay === 'cash' ? 'Cash' : 'Card')+(x.flag ? ' · off-plan' : '')})),
+          el('span',{class:'sd'}, [x.where, x.what].filter(Boolean).join(' · '), ' ', el('small',{text:fmtDate(x.date)+' · '+(payName(x.pay))+(x.flag ? ' · off-plan' : '')})),
           el('span',{class:'sa',text:money(Number(x.amount))}),
           x.note ? el('span',{class:'sn',text:x.note}) : null))));
       }
     } else if (b.items.length){
       const its = b.items.slice().sort((x,y) => x.date < y.date ? 1 : x.date > y.date ? -1 : String(y.created||'').localeCompare(String(x.created||'')));
       d.push(el('ul',{class:'sl','aria-label':'Spendings in '+e.name}, its.map(x => el('li',{},
-        el('span',{class:'sd'}, [x.where, x.what].filter(Boolean).join(' · '), ' ', el('small',{text:fmtDate(x.date)+' · '+(x.pay === 'cash' ? 'Cash' : 'Card')+(x.flag ? ' · off-plan' : '')})),
+        el('span',{class:'sd'}, [x.where, x.what].filter(Boolean).join(' · '), ' ', el('small',{text:fmtDate(x.date)+' · '+(payName(x.pay))+(x.flag ? ' · off-plan' : '')})),
         el('span',{class:'sa',text:money(Number(x.amount))}),
         x.note ? el('span',{class:'sn',text:x.note}) : null))));
     } else d.push(el('p',{text:'No spendings this month.'}));
@@ -544,7 +644,7 @@ function envRow(e, b, color){
         el('p',{}, 'This week ', el('b',{text:money(b.week)}), ' of '+money(e.weekly)+(b.week > e.weekly ? ' (over by '+money(b.week-e.weekly)+')' : '')),
         el('div',{class:'bar',role:'img','aria-label':Math.round(Math.min(wp,1)*100)+' percent of the weekly cap'}, el('span',{style:'width:'+Math.min(100,wp*100)+'%'}))));
     }
-    if (!e.offplan){
+    if (!e.offplan && !e.fixed){
       const id = 'cnt-'+e.id;
       const counted = e.counted;
       let note = null;
@@ -565,7 +665,9 @@ function envRow(e, b, color){
 function renderEnvs(c){
   const host = $('envs');
   if (host.contains(document.activeElement) && document.activeElement.matches('input')){ pendingRender = true; return; }
-  host.replaceChildren(...c.list.map(e => envRow(e, c.by[e.id], colorOf(c.list, e.id))));
+  const row = e => envRow(e, c.by[e.id], colorOf(c.list, e.id));
+  const fx = c.list.filter(e => e.fixed);
+  host.replaceChildren(...c.list.filter(e => !e.fixed).map(row), ...(fx.length ? [el('h3',{class:'fxh',text:'Fixed and savings (not part of spending money)'}), ...fx.map(row)] : []));
 }
 
 function fmtDate(s){ return parse(s).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}); }
@@ -583,7 +685,7 @@ function editForm(c, x){
     el('label',{}, 'Envelope', sel),
     el('div',{class:'r2'}, inp('where','Where','text','where'), inp('what','What','text','what')),
     inp('note','Comment (optional)','text','note'),
-    el('div',{class:'seg',role:'group','aria-label':'Paid by'}, payBtn('card','Card'), payBtn('cash','Cash')),
+    el('div',{class:'seg',role:'group','aria-label':'Paid by'}, payBtn('card','Card'), payBtn('cash','Cash'), (d.pay === 'fund' || d.env === 'kindergarten') ? payBtn('fund','Reimbursed') : null),
     msg,
     el('div',{class:'acts'}, el('button',{type:'button',text:'Cancel',onclick:() => { editDraft = null; render(); }}), el('button',{type:'button',class:'ok',text:'Save changes',onclick:() => saveEdit(x)}))));
 }
@@ -619,7 +721,7 @@ function renderHistory(c){
   const short = d => parse(d).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
   for (const [k, days] of weeks){
     const all = [].concat(...days.values());
-    const total = all.reduce((s,x) => s + Number(x.amount), 0);
+    const total = all.filter(x => !(c.by[x.env] && c.by[x.env].e.fixed)).reduce((s,x) => s + Number(x.amount), 0);
     const isOpen = openWk[k] != null ? openWk[k] : (k === nowK || (editDraft && all.some(x => x.id === editDraft.id)));
     const endK = ymd(addDays(parse(k), 6));
     const sameM = k.slice(0,7) === endK.slice(0,7);
@@ -641,11 +743,11 @@ function renderHistory(c){
       const name = c.by[x.env]?.e?.name || x.env;
       const from = x.flag && x.from && c.by[x.from] ? c.by[x.from].e.name : '';
       return el('li',{style:'--c:'+colorOf(c.list, x.env)},
-        el('div',{class:'rt'}, el('span',{text:name}), el('span',{class:'tag',text:x.pay === 'cash' ? 'Cash' : 'Card'}), x.flag ? el('span',{class:'tag flag',text:'Off-plan'+(from ? ' · not '+from : '')}) : null),
+        el('div',{class:'rt'}, el('span',{text:name}), el('span',{class:'tag',text:payName(x.pay)}), x.flag ? el('span',{class:'tag flag',text:'Off-plan'+(from ? ' · not '+from : '')}) : null),
         el('div',{class:'ra',text:'-'+money(Number(x.amount))}),
         (x.where || x.what || x.cur === 'USD') ? el('div',{class:'rd',text:[x.where, x.what].filter(Boolean).join(' · ')+(x.cur === 'USD' && x.orig ? ' (USD '+money(Number(x.orig))+')' : '')}) : null,
         x.note ? el('div',{class:'rn',text:x.note}) : null,
-        el('div',{class:'rb'}, el('button',{type:'button',class:'rm',text:'Edit',onclick:() => { editDraft = {id:x.id, amount:String(x.amount), env:x.env, where:x.where||'', what:x.what||'', note:x.note||'', pay:x.pay === 'cash' ? 'cash' : 'card', date:x.date, msg:''}; render(); }}), el('button',{type:'button',class:'rm',text:'Remove',onclick:ev => rmClick(ev, x)})));
+        el('div',{class:'rb'}, el('button',{type:'button',class:'rm',text:'Edit',onclick:() => { editDraft = {id:x.id, amount:String(x.amount), env:x.env, where:x.where||'', what:x.what||'', note:x.note||'', pay:x.pay === 'cash' ? 'cash' : x.pay === 'fund' ? 'fund' : 'card', date:x.date, msg:''}; render(); }}), el('button',{type:'button',class:'rm',text:'Remove',onclick:ev => rmClick(ev, x)})));
     })));
     }
   }
@@ -741,6 +843,7 @@ async function commit(env, f, flagFrom){
   if (f.note) entry.note = f.note;
   if (cur === 'USD') entry.orig = r2(f.amt);
   if (flagFrom){ entry.flag = true; entry.from = flagFrom; }
+  if (env === 'wire'){ const rv = parseFloat($('recv').value); if (rv > 0) entry.recv = r2(rv); }
   const btn = $('save'); btn.disabled = true;
   try {
     await saveEntry(entry);
@@ -761,7 +864,7 @@ async function commit(env, f, flagFrom){
   if (!e.offplan && Number(e.monthly) > 0){ const left = e.monthly - mm; msg += left >= 0 ? ' '+money(left)+' left this month.' : ' Over by '+money(-left)+' this month.'; }
   if (Number(e.weekly) > 0) msg += ' This week '+money(ww)+' of '+money(e.weekly)+'.';
   setStatus(msg);
-  $('amount').value = ''; $('what').value = ''; $('note').value = '';
+  $('amount').value = ''; $('what').value = ''; $('note').value = ''; $('recv').value = '';
   dateTouched = false; $('date').value = ymd(new Date());
   showFormMsg(''); hideAlert(); hint();
   if (db) render();
@@ -788,7 +891,7 @@ $('what').addEventListener('input', () => { hint(); hideAlert(); });
 $('amount').addEventListener('input', () => showFormMsg(''));
 let qWhat = '', qPay = false;
 const PRODUCE = ['Tomato','Potatoes','Banana','Pineapple','Cucumber','Green onion','Limes','Soursop','Cabbage','Carrot','Watermelon','Coconut','Onion','Apples','Other fruit or veg'];
-let lastProd = null;
+let lastProd = null, qCur = false;
 function renderProduce(){
   const box = $('produce'); box.hidden = sel !== 'market';
   if (box.hidden || $('prodPick').children.length) return;
@@ -813,9 +916,9 @@ $('pw').addEventListener('input', () => {
   lastProd.text = part;
   lastProd.live = true;
 });
-const SHORT = {roseau:'Roseau', market:'Market', midweek:'Midweek', kgtrips:'Bus', activity:'Activity', other:'Off-plan'};
+const SHORT = {roseau:'Roseau', market:'Market', midweek:'Midweek', kgtrips:'Bus', activity:'Activity', other:'Off-plan', electricity:'Electric', kindergarten:'Kinder', wire:'Wire'};
 function renderEnvPick(){
-  renderProduce();
+  renderProduce(); syncFund();
   const list = envList();
   $('envPick').replaceChildren(...list.map(x => el('button',{type:'button','aria-pressed':String(x.id === sel), style:'--c:'+colorOf(list, x.id), text:SHORT[x.id] || x.name, 'data-env':x.id, onclick:() => { sel = x.id; $('envSel').value = sel; renderEnvPick(); hint(); hideAlert(); showFormMsg(''); }})));
 }
@@ -830,6 +933,9 @@ function renderQuick(){
     if (qWhat && $('what').value === qWhat) $('what').value = '';
     if (q.what){ $('what').value = q.what; qWhat = q.what; } else qWhat = '';
     if (q.pay){ setPay(q.pay); qPay = true; } else if (qPay){ setPay('card'); qPay = false; }
+    if (q.cur){ setCur(q.cur); qCur = true; } else if (qCur){ setCur('XCD'); qCur = false; }
+    const qa = typeof q.amt === 'function' ? q.amt() : q.amt;
+    if (qa) $('amount').value = qa;
     hint(); hideAlert(); showFormMsg('');
     ($('amount').value ? $('what') : $('amount')).focus();
   }}, q.t));
@@ -840,7 +946,9 @@ function renderQuick(){
 $('envSel').addEventListener('change', ev => { sel = ev.target.value; hint(); hideAlert(); });
 
 function setCur(c){ cur = c; $('curXCD').setAttribute('aria-pressed', String(c === 'XCD')); $('curUSD').setAttribute('aria-pressed', String(c === 'USD')); }
-function setPay(p){ pay = p; $('payCard').setAttribute('aria-pressed', String(p === 'card')); $('payCash').setAttribute('aria-pressed', String(p === 'cash')); }
+function setPay(p){ pay = p; $('payCard').setAttribute('aria-pressed', String(p === 'card')); $('payCash').setAttribute('aria-pressed', String(p === 'cash')); $('payFund').setAttribute('aria-pressed', String(p === 'fund')); }
+$('payFund').addEventListener('click', () => setPay('fund'));
+function syncFund(){ $('recvWrap').hidden = sel !== 'wire'; const k = sel === 'kindergarten'; $('payFund').hidden = !k; if (!k && pay === 'fund') setPay('card'); }
 $('curXCD').addEventListener('click', () => setCur('XCD'));
 $('curUSD').addEventListener('click', () => setCur('USD'));
 $('payCard').addEventListener('click', () => setPay('card'));
@@ -876,7 +984,7 @@ function csvAll(){
   for (const x of rows){
     let t = '';
     if (x.created){ const d = new Date(x.created); if (!isNaN(d)) t = pad(d.getHours())+':'+pad(d.getMinutes()); }
-    lines.push([x.date, t, nm[x.env] || x.env, GROCERY_ENVS.includes(x.env) ? 'Groceries' : 'Other', x.where, x.what, Number(x.amount).toFixed(2), x.pay === 'cash' ? 'Cash' : 'Card', x.cur || 'XCD', x.orig != null ? x.orig : '', x.flag ? 'yes' : '', x.flag ? (nm[x.from] || x.from || '') : '', x.note || '', x.id].map(q).join(','));
+    lines.push([x.date, t, nm[x.env] || x.env, GROCERY_ENVS.includes(x.env) ? 'Groceries' : 'Other', x.where, x.what, Number(x.amount).toFixed(2), payName(x.pay), x.cur || 'XCD', x.orig != null ? x.orig : '', x.flag ? 'yes' : '', x.flag ? (nm[x.from] || x.from || '') : '', x.note || '', x.id].map(q).join(','));
   }
   return {text: lines.join('\r\n'), n: rows.length};
 }
