@@ -88,6 +88,9 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:6px;min-width:0}
 #amount{font-size:1.3rem;font-weight:800;min-height:50px}
 .seg{display:inline-flex;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
 .seg button{min-height:44px;padding:0 16px;border:0;background:var(--field);font-weight:700;color:var(--mute)}
+#payFund[hidden]{display:none}
+.two fieldset .seg{display:flex}
+.two fieldset .seg button{flex:1;padding:0 8px}
 .seg button[aria-pressed=true]{background:var(--btn);color:var(--btn-ink)}
 .qp{display:flex;flex-wrap:wrap;gap:6px}
 .qp button{min-height:34px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--field);font-size:.82rem;font-weight:700}
@@ -216,15 +219,6 @@ textarea{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--li
         <button type="button" id="curUSD" aria-pressed="false">USD</button>
       </div>
     </div>
-    <div class="field">
-      <div class="qhead"><span class="lbl" id="qpl">Quick picks</span><span class="lbl" id="epl">Envelope</span></div>
-      <div class="qwrap">
-        <div class="qp" id="quick" role="group" aria-labelledby="qpl"></div>
-        <div class="ep" id="envPick" role="group" aria-labelledby="epl"></div>
-      </div>
-      <select id="envSel" hidden></select>
-      <p class="hintline" id="ruleHint" hidden></p>
-    </div>
     <input id="where" type="hidden">
     <div class="field">
       <label for="what">What you bought</label>
@@ -248,7 +242,7 @@ textarea{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--li
         <div class="seg" role="group" aria-label="Paid by">
           <button type="button" id="payCard" aria-pressed="true">Card</button>
           <button type="button" id="payCash" aria-pressed="false">Cash</button>
-          <button type="button" id="payFund" aria-pressed="false" hidden>Reimbursed</button>
+          <button type="button" id="payFund" aria-pressed="false" hidden>Repaid</button>
         </div>
       </fieldset>
       <div class="field">
@@ -265,6 +259,15 @@ textarea{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--li
     </div>
     <p class="msg" id="formMsg" role="alert" hidden></p>
     <button type="submit" class="primary" id="save">Save entry</button>
+    <div class="field" id="qpArea">
+      <div class="qhead"><span class="lbl" id="qpl">Quick picks</span><span class="lbl" id="epl">Envelope</span></div>
+      <div class="qwrap">
+        <div class="qp" id="quick" role="group" aria-labelledby="qpl"></div>
+        <div class="ep" id="envPick" role="group" aria-labelledby="epl"></div>
+      </div>
+      <select id="envSel" hidden></select>
+      <p class="hintline" id="ruleHint" hidden></p>
+    </div>
   </form>
 </section>
 
