@@ -378,7 +378,7 @@ function el(tag, props, ...kids){
 
 let db = null, dbEntries = [], dbEnvs = {}, localEntries = [], localEnvs = {};
 let view = new Date(); view = new Date(view.getFullYear(), view.getMonth(), 1);
-let sel = 'market', pay = 'card', cur = 'XCD', dateTouched = false, pendingRender = false, selSig = '', lastRemoved = null, statusTimer = null;
+let sel = (() => { try { return localStorage.getItem('last-env') || 'market'; } catch (e) { return 'market'; } })(), pay = 'card', cur = 'XCD', dateTouched = false, pendingRender = false, selSig = '', lastRemoved = null, statusTimer = null;
 const openEnv = {};
 
 try {
@@ -920,6 +920,7 @@ $('pw').addEventListener('input', () => {
 });
 const SHORT = {roseau:'Roseau', market:'Market', midweek:'Midweek', kgtrips:'Bus', activity:'Activity', other:'Off-plan', electricity:'Electric', kindergarten:'Kinder', wire:'Wire'};
 function renderEnvPick(){
+  try { localStorage.setItem('last-env', sel); } catch (e) {}
   renderProduce(); syncFund();
   const list = envList();
   $('envPick').replaceChildren(...list.map(x => el('button',{type:'button','aria-pressed':String(x.id === sel), style:'--c:'+colorOf(list, x.id), text:SHORT[x.id] || x.name, 'data-env':x.id, onclick:() => { sel = x.id; $('envSel').value = sel; renderEnvPick(); hint(); hideAlert(); showFormMsg(''); }})));
