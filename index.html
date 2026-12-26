@@ -785,8 +785,10 @@ $('f').addEventListener('submit', ev => {
 $('asOther').addEventListener('click', () => { const f = readForm(); if (f.amt > 0 && f.what) commit('other', f, 'midweek'); });
 $('alertEdit').addEventListener('click', () => { hideAlert(); $('what').focus(); });
 $('what').addEventListener('input', () => { hint(); hideAlert(); });
+$('amount').addEventListener('input', () => showFormMsg(''));
 let qWhat = '', qPay = false;
 const PRODUCE = ['Tomato','Potatoes','Banana','Pineapple','Cucumber','Green onion','Limes','Soursop','Cabbage','Carrot','Watermelon','Coconut','Onion','Apples','Other fruit or veg'];
+let lastProd = null;
 function renderProduce(){
   const box = $('produce'); box.hidden = sel !== 'market';
   if (box.hidden || $('prodPick').children.length) return;
@@ -796,16 +798,26 @@ function renderProduce(){
     let cur = $('what').value.trim();
     if (cur && cur === qWhat) { cur = ''; qWhat = ''; }
     $('what').value = cur ? cur+', '+part : part;
+    lastProd = {name:n, text:part, hasW: part !== n};
     ev.currentTarget.setAttribute('data-on','');
     $('pw').value = '';
-    hint(); hideAlert();
+    hint(); hideAlert(); showFormMsg('');
   }})));
 }
+$('pw').addEventListener('input', () => {
+  const w = $('pw').value.trim().replace(',', '.');
+  const cur = $('what').value;
+  if (!lastProd || (lastProd.hasW && !lastProd.live) || !(parseFloat(w) > 0) || !cur.endsWith(lastProd.text)) return;
+  const part = lastProd.name + ' ('+w+' lb)';
+  $('what').value = cur.slice(0, cur.length - lastProd.text.length) + part;
+  lastProd.text = part;
+  lastProd.live = true;
+});
 const SHORT = {roseau:'Roseau', market:'Market', midweek:'Midweek', kgtrips:'Bus', activity:'Activity', other:'Off-plan'};
 function renderEnvPick(){
   renderProduce();
   const list = envList();
-  $('envPick').replaceChildren(...list.map(x => el('button',{type:'button','aria-pressed':String(x.id === sel), style:'--c:'+colorOf(list, x.id), text:SHORT[x.id] || x.name, 'data-env':x.id, onclick:() => { sel = x.id; $('envSel').value = sel; renderEnvPick(); hint(); hideAlert(); }})));
+  $('envPick').replaceChildren(...list.map(x => el('button',{type:'button','aria-pressed':String(x.id === sel), style:'--c:'+colorOf(list, x.id), text:SHORT[x.id] || x.name, 'data-env':x.id, onclick:() => { sel = x.id; $('envSel').value = sel; renderEnvPick(); hint(); hideAlert(); showFormMsg(''); }})));
 }
 function renderQuick(){
   const out = []; let grp = '';
