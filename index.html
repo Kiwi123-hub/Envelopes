@@ -142,6 +142,10 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:6px;min-width:0}
 .wkh .l1 i{font-style:normal;display:inline-block;width:1em;color:var(--mute)}
 .wkh .l1 em{font-style:normal;font-weight:600;color:var(--mute);font-size:.74rem;margin-left:6px}
 .wkh .l2{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:3px;font-size:.72rem;color:var(--mute);font-weight:600;padding-left:1em}
+.offline{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-2px 0 8px;padding:7px 10px;font-size:.78rem;color:#8a4b00;background:#fff4e5;border-left:3px solid #e8943a;border-radius:6px;font-weight:600}
+.offline button{border:0;background:none;color:#2a5bd7;font:inherit;font-weight:700;padding:0;cursor:pointer;white-space:nowrap}
+.offbanner{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0 4px;padding:8px 10px;font-size:.82rem;color:#8a4b00;background:#fff4e5;border-left:3px solid #e8943a;border-radius:6px}
+.offbanner button{border:0;background:none;color:#2a5bd7;font:inherit;font-weight:700;padding:0;cursor:pointer;white-space:nowrap}
 .wkh.sm{padding:6px 10px;margin-top:6px;border-radius:8px;background:var(--field)}
 .wkh.sm .l1{font-size:.8rem}
 .wkh .l1 .ovx{color:var(--over)}
@@ -659,6 +663,16 @@ function envRow(e, b, color){
     }
     kids.push(el('div',{class:'edet'}, d));
   }
+  if (e.id === 'midweek'){
+    const nk = ymd(weekStart(new Date())), ne = ymd(addDays(parse(nk), 6));
+    const offs = allEntries().filter(x => x.env === 'other' && x.date >= nk && x.date <= ne && x.date.slice(0,7) === ymd(view).slice(0,7));
+    if (offs.length){
+      const tot = offs.reduce((s,x) => s + Number(x.amount), 0);
+      kids.push(el('div',{class:'offline'},
+        el('span',{}, 'Off-plan this week: ', el('b',{text:money(tot)}), ' · '+offs.length+(offs.length === 1 ? ' item' : ' items')),
+        el('button',{type:'button',text:'see Off-plan ›',onclick:ev => { ev.stopPropagation(); offFilter = nk; openWk[nk] = true; render(); const h = $('hist'); if (h) h.scrollIntoView({behavior:'smooth',block:'start'}); }})));
+    }
+  }
   return el('div',{class:'er', style:'--c:'+color}, kids);
 }
 
@@ -674,6 +688,7 @@ function fmtDate(s){ return parse(s).toLocaleDateString('en-GB',{weekday:'short'
 
 let editDraft = null;
 const openWk = {};
+let offFilter = null;
 function editForm(c, x){
   const d = editDraft;
   const inp = (id, label, type, key, extra) => el('label',{}, label, el('input',Object.assign({id:'ed-'+id, type, value:d[key], oninput:ev => { d[key] = ev.target.value; }}, extra||{})));
@@ -716,10 +731,20 @@ function renderHistory(c){
     host.replaceChildren(el('p',{class:'empty',text:'No entries for this month yet. Log the first one above.'}));
     return;
   }
+  let src = c.month, banner = null;
+  if (offFilter){
+    src = c.month.filter(x => x.env === 'other' && ymd(weekStart(parse(x.date))) === offFilter);
+    if (!src.length){ offFilter = null; src = c.month; }
+    else {
+      const eF = ymd(addDays(parse(offFilter), 6)), shF = d => parse(d).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+      banner = el('div',{class:'offbanner'}, el('span',{}, 'Off-plan, '+shF(offFilter)+' – '+shF(eF)+': ', el('b',{text:money(src.reduce((s,x) => s + Number(x.amount), 0))})),
+        el('button',{type:'button',text:'show all ›',onclick:() => { offFilter = null; render(); }}));
+    }
+  }
   const weeks = new Map();
-  for (const x of c.month){ const k = ymd(weekStart(parse(x.date))); if (!weeks.has(k)) weeks.set(k, new Map()); const dm = weeks.get(k); if (!dm.has(x.date)) dm.set(x.date, []); dm.get(x.date).push(x); }
+  for (const x of src){ const k = ymd(weekStart(parse(x.date))); if (!weeks.has(k)) weeks.set(k, new Map()); const dm = weeks.get(k); if (!dm.has(x.date)) dm.set(x.date, []); dm.get(x.date).push(x); }
   const nowK = ymd(weekStart(new Date()));
-  const out = [];
+  const out = banner ? [banner] : [];
   const short = d => parse(d).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
   for (const [k, days] of weeks){
     const all = [].concat(...days.values());
