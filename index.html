@@ -29,9 +29,6 @@ h1{font-size:1.3rem;font-weight:800;letter-spacing:-.02em}
 .link{border:0;background:none;color:var(--btn);text-decoration:underline;padding:0 2px;font-weight:700}
 .duebox{margin:0 0 10px;padding:9px 12px;border-left:3px solid #e8943a;background:#fff4e5;border-radius:6px;font-size:.82rem;color:#7a4300}
 .duebox b{display:block;margin-bottom:2px}.duebox div+div{margin-top:2px}
-.whobar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;font-size:.82rem;color:var(--mute)}
-.whobar button{min-height:36px;padding:4px 14px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);font:inherit;font-weight:700}
-.whobar button.link{border:0;background:none;min-height:0;padding:0;color:#2a5bd7}
 .rcpt{margin:0 0 10px}
 .rcpt .rbtn{border:0;background:none;color:#2a5bd7;font:inherit;font-weight:700;padding:0;cursor:pointer;font-size:.84rem}
 .rcpt .rbox{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--field)}
@@ -242,7 +239,6 @@ textarea{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--li
 <section data-tab="add" aria-labelledby="addh">
   <h2 id="addh">Log a purchase</h2>
   <div class="duebox" id="dueBox" hidden></div>
-  <div class="whobar" id="whoBar"></div>
   <div class="rcpt" id="rcpt"></div>
   <form id="f" class="form" autocomplete="off" novalidate>
     <div class="amt">
@@ -821,7 +817,7 @@ function renderHistory(c){
       if (histF === 'card' && x.pay !== 'card') return false;
       if (histF === 'cash' && x.pay !== 'cash') return false;
       if (histF === 'off' && !(x.env === 'other' || x.flag)) return false;
-      if (histQ){ const nm = (c.by[x.env]?.e?.name || x.env); const hay = [x.where, x.what, x.note, nm, x.by].join(' ').toLowerCase(); if (!histQ.split(/\s+/).every(w => hay.includes(w))) return false; }
+      if (histQ){ const nm = (c.by[x.env]?.e?.name || x.env); const hay = [x.where, x.what, x.note, nm].join(' ').toLowerCase(); if (!histQ.split(/\s+/).every(w => hay.includes(w))) return false; }
       return true;
     });
     if (!src.length){ host.replaceChildren(el('p',{class:'empty',text:'Nothing matches this month.'})); return; }
@@ -857,7 +853,7 @@ function renderHistory(c){
       const name = c.by[x.env]?.e?.name || x.env;
       const from = x.flag && x.from && c.by[x.from] ? c.by[x.from].e.name : '';
       return el('li',{style:'--c:'+colorOf(c.list, x.env)},
-        el('div',{class:'rt'}, el('span',{text:name}), el('span',{class:'tag',text:payName(x.pay)}), x.by ? el('span',{class:'tag',text:x.by}) : null, x.flag ? el('span',{class:'tag flag',text:'Off-plan'+(from ? ' · not '+from : '')}) : null),
+        el('div',{class:'rt'}, el('span',{text:name}), el('span',{class:'tag',text:payName(x.pay)}), x.flag ? el('span',{class:'tag flag',text:'Off-plan'+(from ? ' · not '+from : '')}) : null),
         el('div',{class:'ra',text:'-'+money(Number(x.amount))}),
         (x.where || x.what || x.cur === 'USD') ? el('div',{class:'rd',text:[x.where, x.what].filter(Boolean).join(' · ')+(x.cur === 'USD' && x.orig ? ' (USD '+money(Number(x.orig))+')' : '')}) : null,
         x.note ? el('div',{class:'rn',text:x.note}) : null,
@@ -955,7 +951,6 @@ async function commit(env, f, flagFrom){
   const amount = r2(cur === 'USD' ? f.amt * RATE : f.amt);
   const entry = {id:'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), date:f.date, env, amount, cur, where:f.where, what:f.what, pay, created:new Date().toISOString()};
   if (f.note) entry.note = f.note;
-  if (who) entry.by = who;
   if (cur === 'USD') entry.orig = r2(f.amt);
   if (flagFrom){ entry.flag = true; entry.from = flagFrom; }
   if (env === 'wire'){ const rv = parseFloat($('recv').value); if (rv > 0) entry.recv = r2(rv); }
@@ -988,12 +983,6 @@ async function commit(env, f, flagFrom){
 }
 
 
-let who = ''; try { who = localStorage.getItem('who') || ''; } catch (e) {}
-function setWho(n){ who = n; try { localStorage.setItem('who', n); } catch (e) {} renderWho(); }
-function renderWho(){
-  const b = $('whoBar');
-  b.replaceChildren(...(who ? [el('span',{text:'Logging as '}), el('b',{text:who}), el('button',{type:'button',class:'link',text:'change',onclick:() => setWho('')})] : [el('span',{text:'Who is using this phone?'}), el('button',{type:'button',text:'Ayan',onclick:() => setWho('Ayan')}), el('button',{type:'button',text:'Assel',onclick:() => setWho('Assel')})]));
-}
 const shortD = d => parse(d).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
 function priceHint(){
   const h = $('priceHint'), w = $('what').value.trim().toLowerCase();
@@ -1016,7 +1005,7 @@ function guard(env, f, flag){
   const d = f.what ? allEntries().find(x => x.date === f.date && Math.abs(Number(x.amount) - amt) < 0.005 && String(x.what || '').trim().toLowerCase() === f.what.toLowerCase()) : null;
   if (!d){ commit(env, f, flag); return; }
   dupPending = [env, f, flag];
-  $('dupText').textContent = 'Looks already logged: '+(d.what || 'entry')+' '+money(Number(d.amount))+' on '+fmtDate(d.date)+(d.by ? ' by '+d.by : '')+'. Save it again?';
+  $('dupText').textContent = 'Looks already logged: '+(d.what || 'entry')+' '+money(Number(d.amount))+' on '+fmtDate(d.date)+'. Save it again?';
   $('dupAlert').hidden = false; $('dupNo').focus();
 }
 $('dupYes').addEventListener('click', () => { const p = dupPending; dupPending = null; $('dupAlert').hidden = true; if (p) commit(...p); });
@@ -1302,7 +1291,7 @@ $('date').value = ymd(new Date());
 renderQuick();
 render();
 hint();
-renderWho(); renderRcpt(); priceHint();
+renderRcpt(); priceHint();
 connect();
 if ('serviceWorker' in navigator){
   const hadCtl = !!navigator.serviceWorker.controller; let reloaded = false;
