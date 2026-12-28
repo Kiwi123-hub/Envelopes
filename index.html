@@ -37,6 +37,11 @@ h1{font-size:1.3rem;font-weight:800;letter-spacing:-.02em}
 .hrow .hin input{min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);font:inherit;font-size:.9rem;min-width:0}
 .hrow .hin button{min-height:40px;padding:0 16px;border-radius:8px;border:0;background:var(--btn);color:var(--btn-ink);font-weight:700}
 .sum{margin:12px 0 4px}
+.hfilt{display:grid;gap:8px;margin:0 0 8px}
+.hfilt input{width:100%;min-height:42px;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);font:inherit}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{border:1px solid var(--line);background:var(--field);color:var(--mute);border-radius:99px;min-height:34px;padding:0 14px;font:inherit;font-size:.8rem;font-weight:700}
+.chips button[aria-pressed=true]{background:var(--btn);color:var(--btn-ink);border-color:var(--btn)}
 .perday{margin:8px 0 0;font-size:.82rem;color:var(--mute);font-weight:600}
 .perday b{color:var(--ink)}
 .perday.neg{color:var(--over)}
@@ -70,6 +75,8 @@ h2{font-size:.98rem;font-weight:800;margin:20px 0 8px}
 .erow .bar{grid-column:1/-1;height:5px;border-radius:99px;background:var(--track);overflow:hidden;margin-top:3px}
 .erow .bar span{display:block;height:100%;border-radius:99px;background:var(--c)}
 .erow.over .bar span{background:var(--over)}
+.erow.off .bar span{background:var(--warn)}
+.erow.off .sp{color:var(--warn)}
 .edet{padding:2px 8px 12px;display:grid;gap:8px;font-size:.82rem;color:var(--mute)}
 .edet p{margin:0}
 .wk{display:grid;gap:4px;padding:8px 10px;border-radius:8px;background:var(--field)}
@@ -287,6 +294,15 @@ textarea{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--li
 
 <section data-tab="history" aria-labelledby="histh">
   <h2 id="histh">History</h2>
+  <div class="hfilt">
+    <input id="hq" type="search" placeholder="Search: savers, eggs, milk…" aria-label="Search entries" autocomplete="off">
+    <div class="chips" role="group" aria-label="Filter">
+      <button type="button" data-f="all" aria-pressed="true">All</button>
+      <button type="button" data-f="card" aria-pressed="false">Card</button>
+      <button type="button" data-f="cash" aria-pressed="false">Cash</button>
+      <button type="button" data-f="off" aria-pressed="false">Off-plan</button>
+    </div>
+  </div>
   <div id="hist"></div>
 </section>
 
@@ -445,7 +461,7 @@ function calc(){
   return {mk, ws, we, list, by, month};
 }
 
-function state(pct, active){ if (!active) return 'ok'; return pct >= 1 ? 'over' : pct >= 0.8 ? 'warn' : 'ok'; }
+function state(pct, active){ if (!active) return 'ok'; return pct > 1.0005 ? 'over' : pct >= 0.9995 ? 'ok' : pct >= 0.8 ? 'warn' : 'ok'; }
 
 function renderSummary(c, total, spent, card, cash, off){
   const left = total - spent;
@@ -507,6 +523,8 @@ function renderHand(c){
   const envCash = c.list.filter(e => !e.offplan && !e.fixed && e.counted != null && e.counted !== '').reduce((s,e) => s + Number(e.counted), 0);
   const anyCounted = c.list.some(e => !e.offplan && !e.fixed && e.counted != null && e.counted !== '');
   const keep = {}; ['hin-cash','hin-card'].forEach(i => { const n = $(i); if (n) keep[i] = [n.value, document.activeElement === n]; });
+  const tracking = h.cash != null || h.card != null || anyCounted;
+  const sec = host.closest('section'); if (sec) sec.dataset.tab = tracking ? 'envelopes' : 'tools';
   host.replaceChildren(
     row('cash','Cash in hand', now => anyCounted ? el('small',{class:(now != null && Math.abs(envCash - now) >= 0.01) ? 'bad' : '', text:'Envelope cash counts add up to '+money(envCash)+(now != null ? (Math.abs(envCash - now) < 0.01 ? ' (matches).' : ' ('+money(Math.abs(envCash - now))+(envCash < now ? ' less' : ' more')+' than tracked).') : '.')}) : el('small',{text:'Count the cash in each envelope below and they will add up here.'})),
     row('card','Card balance'));
@@ -618,13 +636,13 @@ function fundBox(b){
 function envRow(e, b, color){
   const hasBudget = Number(e.monthly) > 0;
   const pct = hasBudget ? b.spent / e.monthly : (b.spent > 0 ? 1 : 0);
-  const st = e.fixed ? 'ok' : e.offplan ? (b.spent > 0 ? 'over' : 'ok') : state(pct, hasBudget || b.spent > 0);
+  const st = e.fixed ? 'ok' : e.offplan ? (b.spent > 0 ? 'warn' : 'ok') : state(pct, hasBudget || b.spent > 0);
   const left = (Number(e.monthly)||0) - b.spent;
-  const leftText = e.offplan ? '–' : e.fixed ? (e.id === 'wire' ? (wireState().months.length ? Math.round(wireState().next * RATE).toLocaleString('en-US') : '–') : left <= 0.005 ? 'Paid' : money(left)) : (left < 0 ? '-'+money(-left) : money(left));
+  const leftText = e.offplan ? '–' : e.fixed ? (e.id === 'wire' ? (wireState().months.length ? Math.round(wireState().next * RATE).toLocaleString('en-US') : '–') : left <= 0.005 ? (left < -0.005 ? 'Paid +'+Math.round(-left) : 'Paid') : money(left)) : (left < 0 ? '-'+money(-left) : money(left));
   const wkOver = Number(e.weekly) > 0 && b.week > e.weekly;
   const isOpen = !!openEnv[e.id];
   const sub = Number(e.weekly) > 0 ? el('small',{class:wkOver ? 'bad' : '', text:'wk '+money(b.week)+' / '+money(e.weekly)}) : (e.id === 'wire' ? el('small',{text:wireState().months.length ? 'Wire now USD '+money(wireState().next) : 'Counts from 25 Jan'}) : e.usd ? el('small',{text:'USD '+money(e.usd)}) : null);
-  const head = el('button',{type:'button', class:'erow '+st, 'aria-expanded':String(isOpen), 'aria-label':e.name+', '+(e.offplan ? 'spent '+money(b.spent) : leftText+' left'),
+  const head = el('button',{type:'button', class:'erow '+st+(e.offplan ? ' off' : ''), 'aria-expanded':String(isOpen), 'aria-label':e.name+', '+(e.offplan ? 'spent '+money(b.spent) : leftText+' left'),
     onclick:() => { openEnv[e.id] = !openEnv[e.id]; render(); }},
     el('span',{class:'nm'}, e.name, sub),
     el('span',{class:'n',text:hasBudget ? money(e.monthly) : '–'}),
@@ -710,7 +728,9 @@ function fmtDate(s){ return parse(s).toLocaleDateString('en-GB',{weekday:'short'
 
 let editDraft = null;
 const openWk = {};
-let offFilter = null;
+let offFilter = null, histQ = '', histF = 'all';
+$('hq').addEventListener('input', ev => { histQ = ev.target.value.trim().toLowerCase(); render(); });
+document.querySelectorAll('.chips button').forEach(b => b.addEventListener('click', () => { histF = b.dataset.f; document.querySelectorAll('.chips button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); render(); }));
 function setTab(t){
   if (!['add','envelopes','history','tools'].includes(t)) t = 'add';
   document.body.dataset.tab = t;
@@ -771,6 +791,19 @@ function renderHistory(c){
         el('button',{type:'button',text:'show all ›',onclick:() => { offFilter = null; render(); }}));
     }
   }
+  const filtering = !!histQ || histF !== 'all';
+  if (filtering){
+    src = src.filter(x => {
+      if (histF === 'card' && x.pay !== 'card') return false;
+      if (histF === 'cash' && x.pay !== 'cash') return false;
+      if (histF === 'off' && !(x.env === 'other' || x.flag)) return false;
+      if (histQ){ const nm = (c.by[x.env]?.e?.name || x.env); const hay = [x.where, x.what, x.note, nm].join(' ').toLowerCase(); if (!histQ.split(/\s+/).every(w => hay.includes(w))) return false; }
+      return true;
+    });
+    if (!src.length){ host.replaceChildren(el('p',{class:'empty',text:'Nothing matches this month.'})); return; }
+    const tot = src.reduce((s,x) => s + Number(x.amount), 0);
+    banner = banner || el('div',{class:'offbanner'}, el('span',{}, src.length+(src.length === 1 ? ' entry' : ' entries')+' · ', el('b',{text:money(tot)})), el('span'));
+  }
   const weeks = new Map();
   for (const x of src){ const k = ymd(weekStart(parse(x.date))); if (!weeks.has(k)) weeks.set(k, new Map()); const dm = weeks.get(k); if (!dm.has(x.date)) dm.set(x.date, []); dm.get(x.date).push(x); }
   const nowK = ymd(weekStart(new Date()));
@@ -779,7 +812,7 @@ function renderHistory(c){
   for (const [k, days] of weeks){
     const all = [].concat(...days.values());
     const total = all.filter(x => !(c.by[x.env] && c.by[x.env].e.fixed)).reduce((s,x) => s + Number(x.amount), 0);
-    const isOpen = openWk[k] != null ? openWk[k] : (k === nowK || (editDraft && all.some(x => x.id === editDraft.id)));
+    const isOpen = filtering ? true : openWk[k] != null ? openWk[k] : (k === nowK || (editDraft && all.some(x => x.id === editDraft.id)));
     const endK = ymd(addDays(parse(k), 6));
     const sameM = k.slice(0,7) === endK.slice(0,7);
     const range = sameM ? parse(k).getDate()+' – '+short(endK) : short(k)+' – '+short(endK);
@@ -920,7 +953,7 @@ async function commit(env, f, flagFrom){
   const ww = sp.w + amount;
   if (!e.offplan && Number(e.monthly) > 0){ const left = e.monthly - mm; msg += left >= 0 ? ' '+money(left)+' left this month.' : ' Over by '+money(-left)+' this month.'; }
   if (Number(e.weekly) > 0) msg += ' This week '+money(ww)+' of '+money(e.weekly)+'.';
-  setStatus(msg);
+  setStatus(msg, {label:'Undo', fn: async () => { try { await deleteEntry(entry); setStatus('Undone: '+money(amount)+' ('+(f.what || 'entry')+') removed.'); } catch (er) { setStatus("Couldn't undo it. Remove it from History."); } }});
   $('amount').value = ''; $('what').value = ''; $('note').value = ''; $('recv').value = '';
   dateTouched = false; $('date').value = ymd(new Date());
   showFormMsg(''); hideAlert(); hint();
