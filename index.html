@@ -623,7 +623,7 @@ function wireBox(b){
   const rate = (id, label, val) => el('label',{class:'rt1'}, label, el('input',{type:'number', inputmode:'decimal', step:'0.01', min:'0', value:String(val), onchange:ev => { const v = parseFloat(ev.target.value); if (v > 0) saveEnv('_wire', {...wireRec(), id:'_wire', [id]:v}); }}));
   const items = [];
   if (!st.months.length){
-    items.push(row('First month counts from', '25 Jan 2027'), row('Planned per month', both(WIRE.plan * RATE)));
+    items.push(row('First month counts from', '25 Jan 2027'), row('Planned per month', both(WIRE.plan * RATE)), row('First wire planned', 'after the 25 February 2027 salary'));
   } else {
     const k = Math.max(1, Math.round(st.pending / WIRE.plan));
     const mort = WIRE.mortgageKzt / rt.kzt, tui = WIRE.tuitionRub / rt.rub + WIRE.tuitionFeeKzt / rt.kzt;
@@ -641,25 +641,37 @@ function wireBox(b){
       row('Tuition x'+k+' · '+n0(WIRE.tuitionRub * k)+' RUB + '+n0(WIRE.tuitionFeeKzt * k)+' KZT', usd(tui * k)),
       row('Savings', usd(sav), 'tot'),
       row('vs target '+money(WIRE.saving * k)+' USD', (sav - WIRE.saving * k >= 0 ? '+' : '-')+usd(Math.abs(sav - WIRE.saving * k)), sav - WIRE.saving * k >= 0 ? 'dim' : 'neg')]));
+    {
+      const ws = st.wires.map(x => x.date).sort(), base = ws.length ? parse(ws[ws.length-1]) : null;
+      const nd = base ? new Date(base.getFullYear(), base.getMonth()+2, WIRE.salaryDay) : new Date(2027, 1, WIRE.salaryDay);
+      const dl = Math.ceil((nd - new Date()) / 864e5);
+      items.push(row('Next wire planned', 'after the '+nd.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+' salary'+(dl > 0 ? ' · '+dl+' days' : '')));
+    }
     const last = allEntries().filter(x => x.env === 'wire').slice().sort((x,y) => String(y.created||y.date).localeCompare(String(x.created||x.date)))[0];
     if (last){
       const sent = last.cur === 'USD' && last.orig ? Number(last.orig) : Number(last.amount) / RATE;
       items.push(row('Last wire '+fmtDate(last.date), usd(sent)+(last.recv ? ' · received '+usd(last.recv)+' · charges '+usd(sent - last.recv) : '')));
     }
   }
-  return el('div',{class:'wire'}, el('ul',{class:'wl'}, items.filter(Boolean)), el('div',{class:'rates'}, rate('kzt','KZT per USD', rt.kzt), rate('rub','RUB per USD', rt.rub)));
+  const wr = wireRec(), fx = Number(wr.fee) || 0;
+  if (fx > 0){ const u = fx / RATE; items.push(row('Commission: planned '+usd(WIRE.fee), 'actual '+usd(u)+' · '+(u <= WIRE.fee ? 'saved ' : 'extra ')+usd(Math.abs(WIRE.fee - u)), u <= WIRE.fee ? 'dim' : 'neg')); }
+  const feeIn = el('label',{class:'rt1'}, 'Bank fee charged on last wire (XCD)', el('input',{type:'number', inputmode:'decimal', step:'0.01', min:'0', value:fx ? String(fx) : '', placeholder:'0.00', onchange:ev => { const v = parseFloat(ev.target.value); saveEnv('_wire', {...wireRec(), id:'_wire', fee:v > 0 ? r2(v) : 0}); }}));
+  return el('div',{class:'wire'}, el('ul',{class:'wl'}, items.filter(Boolean)), el('div',{class:'rates'}, rate('kzt','KZT per USD', rt.kzt), rate('rub','RUB per USD', rt.rub), feeIn));
 }
 function fundBox(b){
-  const f = fundRec(), rec = Number(f.received) || 0;
+  const f = fundRec(), rec = Number(f.received) || 0, owed = Number(f.owed) || 0;
   const used = allEntries().filter(x => x.pay === 'fund').reduce((t,x) => t + Number(x.amount), 0);
   const left = r2(rec - used);
   const id = 'fundin';
   return el('div',{class:'wire'},
     el('p',{}, el('b',{text:'Reimbursement fund'})),
-    el('ul',{class:'wl'}, el('li',{}, el('span',{text:'Received'}), el('span',{text:money(rec)})), el('li',{}, el('span',{text:'Paid from it'}), el('span',{text:money(used)})), el('li',{class:'tot'}, el('span',{text:'Left in fund'}), el('span',{text:money(left)}))),
+    el('ul',{class:'wl'}, ...(owed > 0 ? [el('li',{}, el('span',{text:'Owed to us (past months)'}), el('span',{text:money(owed)})), el('li',{class:owed - rec > 0.005 ? 'neg' : 'dim'}, el('span',{text:'Still to be returned'}), el('span',{text:money(Math.max(0, owed - rec))}))] : []), el('li',{}, el('span',{text:'Received'}), el('span',{text:money(rec)})), el('li',{}, el('span',{text:'Paid from it'}), el('span',{text:money(used)})), el('li',{class:'tot'}, el('span',{text:'Left in fund'}), el('span',{text:money(left)}))),
     el('div',{class:'cnt'}, el('label',{for:id,text:'Reimbursement received'}),
       el('input',{id, type:'number', inputmode:'decimal', step:'0.01', min:'0', placeholder:'0.00'}),
-      el('button',{type:'button',class:'ok',text:'Add',onclick:() => { const v = parseFloat($(id).value); if (v > 0) saveEnv('_fund', {...fundRec(), id:'_fund', received:r2(rec + v)}); }})));
+      el('button',{type:'button',class:'ok',text:'Add',onclick:() => { const v = parseFloat($(id).value); if (v > 0) saveEnv('_fund', {...fundRec(), id:'_fund', received:r2(rec + v)}); }})),
+    el('div',{class:'cnt'}, el('label',{for:'fundowed',text:'Total the school owes us for past months'}),
+      el('input',{id:'fundowed', type:'number', inputmode:'decimal', step:'0.01', min:'0', placeholder:owed ? String(owed) : '0.00'}),
+      el('button',{type:'button',class:'ok',text:'Set',onclick:() => { const v = parseFloat($('fundowed').value); if (v >= 0) saveEnv('_fund', {...fundRec(), id:'_fund', owed:r2(v)}); }})));
 }
 function envRow(e, b, color){
   const hasBudget = Number(e.monthly) > 0;
