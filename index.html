@@ -27,6 +27,18 @@ h1{font-size:1.3rem;font-weight:800;letter-spacing:-.02em}
 .month button{width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-size:1.2rem;line-height:1;font-weight:700}
 .status{margin:10px 0 0;padding:9px 12px;border-radius:8px;background:var(--head);border-left:4px solid var(--btn);font-size:.86rem}
 .link{border:0;background:none;color:var(--btn);text-decoration:underline;padding:0 2px;font-weight:700}
+.duebox{margin:0 0 10px;padding:9px 12px;border-left:3px solid #e8943a;background:#fff4e5;border-radius:6px;font-size:.82rem;color:#7a4300}
+.duebox b{display:block;margin-bottom:2px}.duebox div+div{margin-top:2px}
+.whobar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;font-size:.82rem;color:var(--mute)}
+.whobar button{min-height:36px;padding:4px 14px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);font:inherit;font-weight:700}
+.whobar button.link{border:0;background:none;min-height:0;padding:0;color:#2a5bd7}
+.rcpt{margin:0 0 10px}
+.rcpt .rbtn{border:0;background:none;color:#2a5bd7;font:inherit;font-weight:700;padding:0;cursor:pointer;font-size:.84rem}
+.rcpt .rbox{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--field)}
+.rcpt .rrow span:first-child{white-space:nowrap}
+.rcpt .rrow{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.rcpt input{width:130px;min-height:40px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+.rcpt .rl{font-weight:800;font-variant-numeric:tabular-nums}.rcpt .rl.ok{color:#1e7a46}.rcpt .rl.bad{color:var(--warn)}
 .hand{margin:14px 0 4px}
 .hrow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--line)}
 .hrow .hn{font-weight:800;font-size:.92rem}
@@ -229,6 +241,9 @@ textarea{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--li
 
 <section data-tab="add" aria-labelledby="addh">
   <h2 id="addh">Log a purchase</h2>
+  <div class="duebox" id="dueBox" hidden></div>
+  <div class="whobar" id="whoBar"></div>
+  <div class="rcpt" id="rcpt"></div>
   <form id="f" class="form" autocomplete="off" novalidate>
     <div class="amt">
       <div class="field">
@@ -244,6 +259,7 @@ textarea{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--li
     <div class="field">
       <label for="what">What you bought</label>
       <input id="what" type="text" placeholder="Milk 2L, bread">
+      <p class="hintline" id="priceHint" hidden></p>
     </div>
     <div class="field" id="produce" hidden>
       <div class="phead"><span class="lbl" id="prl">Fruits and veggies</span><label class="wbox">Weight <input id="pw" type="text" inputmode="decimal" placeholder="0" aria-label="Weight in pounds"> lb</label></div>
@@ -276,6 +292,13 @@ textarea{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--li
       <div class="btns">
         <button type="button" class="primary" id="asOther">Save under Other (off-plan)</button>
         <button type="button" class="ghost" id="alertEdit">Change the entry</button>
+      </div>
+    </div>
+    <div id="dupAlert" class="alert" role="alert" hidden>
+      <p id="dupText"></p>
+      <div class="btns">
+        <button type="button" class="primary" id="dupYes">Save anyway</button>
+        <button type="button" class="ghost" id="dupNo">Cancel</button>
       </div>
     </div>
     <p class="msg" id="formMsg" role="alert" hidden></p>
@@ -532,6 +555,7 @@ function renderHand(c){
 }
 
 function render(){
+  try { renderDue(); } catch (e) {}
   const c = calc();
   $('mlabel').textContent = view.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
   const total = c.list.filter(e => !e.fixed).reduce((s,e) => s + (Number(e.monthly)||0), 0);
@@ -797,7 +821,7 @@ function renderHistory(c){
       if (histF === 'card' && x.pay !== 'card') return false;
       if (histF === 'cash' && x.pay !== 'cash') return false;
       if (histF === 'off' && !(x.env === 'other' || x.flag)) return false;
-      if (histQ){ const nm = (c.by[x.env]?.e?.name || x.env); const hay = [x.where, x.what, x.note, nm].join(' ').toLowerCase(); if (!histQ.split(/\s+/).every(w => hay.includes(w))) return false; }
+      if (histQ){ const nm = (c.by[x.env]?.e?.name || x.env); const hay = [x.where, x.what, x.note, nm, x.by].join(' ').toLowerCase(); if (!histQ.split(/\s+/).every(w => hay.includes(w))) return false; }
       return true;
     });
     if (!src.length){ host.replaceChildren(el('p',{class:'empty',text:'Nothing matches this month.'})); return; }
@@ -833,7 +857,7 @@ function renderHistory(c){
       const name = c.by[x.env]?.e?.name || x.env;
       const from = x.flag && x.from && c.by[x.from] ? c.by[x.from].e.name : '';
       return el('li',{style:'--c:'+colorOf(c.list, x.env)},
-        el('div',{class:'rt'}, el('span',{text:name}), el('span',{class:'tag',text:payName(x.pay)}), x.flag ? el('span',{class:'tag flag',text:'Off-plan'+(from ? ' · not '+from : '')}) : null),
+        el('div',{class:'rt'}, el('span',{text:name}), el('span',{class:'tag',text:payName(x.pay)}), x.by ? el('span',{class:'tag',text:x.by}) : null, x.flag ? el('span',{class:'tag flag',text:'Off-plan'+(from ? ' · not '+from : '')}) : null),
         el('div',{class:'ra',text:'-'+money(Number(x.amount))}),
         (x.where || x.what || x.cur === 'USD') ? el('div',{class:'rd',text:[x.where, x.what].filter(Boolean).join(' · ')+(x.cur === 'USD' && x.orig ? ' (USD '+money(Number(x.orig))+')' : '')}) : null,
         x.note ? el('div',{class:'rn',text:x.note}) : null,
@@ -915,7 +939,7 @@ function spentIn(env, mk, wkStart, skipId){
   return {m, w};
 }
 
-function hideAlert(){ $('alert').hidden = true; }
+function hideAlert(){ $('alert').hidden = true; $('dupAlert').hidden = true; }
 function showFormMsg(t){ const m = $('formMsg'); m.textContent = t; m.hidden = !t; }
 
 function readForm(){
@@ -931,6 +955,7 @@ async function commit(env, f, flagFrom){
   const amount = r2(cur === 'USD' ? f.amt * RATE : f.amt);
   const entry = {id:'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), date:f.date, env, amount, cur, where:f.where, what:f.what, pay, created:new Date().toISOString()};
   if (f.note) entry.note = f.note;
+  if (who) entry.by = who;
   if (cur === 'USD') entry.orig = r2(f.amt);
   if (flagFrom){ entry.flag = true; entry.from = flagFrom; }
   if (env === 'wire'){ const rv = parseFloat($('recv').value); if (rv > 0) entry.recv = r2(rv); }
@@ -953,12 +978,92 @@ async function commit(env, f, flagFrom){
   const ww = sp.w + amount;
   if (!e.offplan && Number(e.monthly) > 0){ const left = e.monthly - mm; msg += left >= 0 ? ' '+money(left)+' left this month.' : ' Over by '+money(-left)+' this month.'; }
   if (Number(e.weekly) > 0) msg += ' This week '+money(ww)+' of '+money(e.weekly)+'.';
-  setStatus(msg, {label:'Undo', fn: async () => { try { await deleteEntry(entry); setStatus('Undone: '+money(amount)+' ('+(f.what || 'entry')+') removed.'); } catch (er) { setStatus("Couldn't undo it. Remove it from History."); } }});
+  const inRc = !!rc; if (inRc){ rc.entered = r2(rc.entered + amount); saveRc(); }
+  setStatus(msg, {label:'Undo', fn: async () => { try { await deleteEntry(entry); if (inRc && rc){ rc.entered = r2(rc.entered - amount); saveRc(); } setStatus('Undone: '+money(amount)+' ('+(f.what || 'entry')+') removed.'); } catch (er) { setStatus("Couldn't undo it. Remove it from History."); } }});
   $('amount').value = ''; $('what').value = ''; $('note').value = ''; $('recv').value = '';
-  dateTouched = false; $('date').value = ymd(new Date());
-  showFormMsg(''); hideAlert(); hint();
+  if (!inRc){ dateTouched = false; $('date').value = ymd(new Date()); }
+  showFormMsg(''); hideAlert(); hint(); priceHint(); renderRcpt();
   if (db) render();
   window.scrollTo({top:0, behavior:'smooth'});
+}
+
+
+let who = ''; try { who = localStorage.getItem('who') || ''; } catch (e) {}
+function setWho(n){ who = n; try { localStorage.setItem('who', n); } catch (e) {} renderWho(); }
+function renderWho(){
+  const b = $('whoBar');
+  b.replaceChildren(...(who ? [el('span',{text:'Logging as '}), el('b',{text:who}), el('button',{type:'button',class:'link',text:'change',onclick:() => setWho('')})] : [el('span',{text:'Who is using this phone?'}), el('button',{type:'button',text:'Ayan',onclick:() => setWho('Ayan')}), el('button',{type:'button',text:'Assel',onclick:() => setWho('Assel')})]));
+}
+const shortD = d => parse(d).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+function priceHint(){
+  const h = $('priceHint'), w = $('what').value.trim().toLowerCase();
+  if (w.length < 3 || w.includes(',')){ h.hidden = true; return; }
+  const m = allEntries().filter(x => { const t = String(x.what || '').trim().toLowerCase(); return t && !t.includes(',') && x.env !== 'wire' && (t === w || (t.startsWith(w) && t.split(/\s+/).length <= 2)); })
+    .sort((a,b) => a.date < b.date ? 1 : a.date > b.date ? -1 : String(b.created||'').localeCompare(String(a.created||'')));
+  if (!m.length){ h.hidden = true; return; }
+  const last = m[0], la = Number(last.amount), vals = m.map(x => Number(x.amount));
+  let t = 'Last time: '+money(la)+(last.where ? ' at '+last.where : '')+' on '+shortD(last.date);
+  if (m.length > 1) t += ' · '+m.length+' times, '+money(Math.min(...vals))+' to '+money(Math.max(...vals));
+  const a = parseFloat($('amount').value.replace(',', '.')), now = a > 0 ? (cur === 'USD' ? a*RATE : a) : 0;
+  let bad = false;
+  if (now && now > la*1.1){ t += ' · higher than last time'; bad = true; }
+  else if (now && now < la*0.9) t += ' · lower than last time';
+  h.hidden = false; h.classList.toggle('bad', bad); h.textContent = t;
+}
+let dupPending = null;
+function guard(env, f, flag){
+  const amt = r2(cur === 'USD' ? f.amt*RATE : f.amt);
+  const d = f.what ? allEntries().find(x => x.date === f.date && Math.abs(Number(x.amount) - amt) < 0.005 && String(x.what || '').trim().toLowerCase() === f.what.toLowerCase()) : null;
+  if (!d){ commit(env, f, flag); return; }
+  dupPending = [env, f, flag];
+  $('dupText').textContent = 'Looks already logged: '+(d.what || 'entry')+' '+money(Number(d.amount))+' on '+fmtDate(d.date)+(d.by ? ' by '+d.by : '')+'. Save it again?';
+  $('dupAlert').hidden = false; $('dupNo').focus();
+}
+$('dupYes').addEventListener('click', () => { const p = dupPending; dupPending = null; $('dupAlert').hidden = true; if (p) commit(...p); });
+$('dupNo').addEventListener('click', () => { dupPending = null; $('dupAlert').hidden = true; });
+let rc = null; try { rc = JSON.parse(localStorage.getItem('rcpt') || 'null'); } catch (e) {}
+function saveRc(){ try { rc ? localStorage.setItem('rcpt', JSON.stringify(rc)) : localStorage.removeItem('rcpt'); } catch (e) {} renderRcpt(); }
+function renderRcpt(){
+  const b = $('rcpt');
+  if (b.contains(document.activeElement) && document.activeElement.id === 'rcTot') { const l = $('rcLine'); if (l) rcLine(l); return; }
+  if (!rc){ b.replaceChildren(el('button',{type:'button',class:'rbtn',text:'+ Receipt mode (check items against the total)',onclick:() => { rc = {total:0, entered:0}; saveRc(); setTimeout(() => $('rcTot') && $('rcTot').focus(), 30); }})); return; }
+  const line = el('span',{id:'rcLine',class:'rl'});
+  b.replaceChildren(el('div',{class:'rbox'},
+    el('div',{class:'rrow'}, el('span',{text:'Receipt total'}), el('input',{id:'rcTot',type:'text',inputmode:'decimal',placeholder:'0.00',value:rc.total ? String(rc.total) : '','aria-label':'Receipt total',oninput:ev => { rc.total = parseFloat(ev.target.value.replace(',', '.')) || 0; try { localStorage.setItem('rcpt', JSON.stringify(rc)); } catch (e) {} rcLine($('rcLine')); }})),
+    el('div',{class:'rrow'}, line, el('button',{type:'button',class:'rbtn',text:'Done',onclick:() => { const lf = r2(rc.total - rc.entered); const ok = !rc.total || Math.abs(lf) < 0.005; rc = null; saveRc(); setStatus(ok ? 'Receipt finished.' : 'Receipt closed with '+money(Math.abs(lf))+(lf > 0 ? ' not entered.' : ' over the total.')); }}))));
+  rcLine(line);
+}
+function rcLine(l){
+  if (!l) return;
+  const left = r2(rc.total - rc.entered);
+  l.className = 'rl';
+  if (!rc.total){ l.textContent = 'Entered '+money(rc.entered)+'. Type the receipt total.'; return; }
+  if (Math.abs(left) < 0.005){ l.classList.add('ok'); l.textContent = 'Matches the receipt: '+money(rc.entered); }
+  else if (left > 0) l.textContent = 'Entered '+money(rc.entered)+' · still to enter '+money(left);
+  else { l.classList.add('bad'); l.textContent = 'Entered '+money(rc.entered)+' · '+money(-left)+' over the receipt'; }
+}
+function renderDue(){
+  const box = $('dueBox'), now = new Date(), day = now.getDate(), mk = ymd(now).slice(0,7);
+  const nx = new Date(now.getFullYear(), now.getMonth()+1, 1), nk = ymd(nx).slice(0,7);
+  const dim = new Date(now.getFullYear(), now.getMonth()+1, 0).getDate(), toEnd = dim - day;
+  const all = allEntries(), has = (env, m) => all.some(x => x.env === env && x.date.startsWith(m));
+  const mn = d => d.toLocaleDateString('en-GB',{month:'long'});
+  const out = [];
+  if (toEnd <= 5 && !has('rent', nk)) out.push('Rent is due 1 '+mn(nx)+' ('+(toEnd+1)+(toEnd === 0 ? ' day' : ' days')+')');
+  else if (day <= 7 && !has('rent', mk)) out.push(day === 1 ? 'Rent is due today' : 'Rent is not logged yet this month');
+  const wires = all.filter(x => x.env === 'wire').map(x => x.date).sort();
+  if (wires.length){
+    const l = parse(wires[wires.length-1]), due = new Date(l.getFullYear(), l.getMonth()+2, 1), dk = ymd(due).slice(0,7);
+    if ((mk === dk && day >= 20) || mk > dk) out.push('Wire to Freedom is due about 25 '+mn(due));
+  }
+  if (toEnd <= 7){
+    const kg = envList().find(e => e.id === 'kindergarten'), km = mk < '2027-01' ? 200 : Number(kg && kg.monthly);
+    const ks = all.filter(x => x.env === 'kindergarten' && x.date.startsWith(mk)).reduce((s,x) => s + Number(x.amount), 0);
+    if (km > ks) out.push('Kindergarten: '+money(km - ks).replace('.00','')+' still to pay this month');
+    if (!has('electricity', mk)) out.push('No electricity payment logged this month');
+  }
+  box.hidden = !out.length;
+  box.replaceChildren(...(out.length ? [el('b',{text:'Due soon'}), ...out.map(t => el('div',{text:t}))] : []));
 }
 
 $('f').addEventListener('submit', ev => {
@@ -973,11 +1078,12 @@ $('f').addEventListener('submit', ev => {
     $('asOther').focus();
     return;
   }
-  commit(sel, f, null);
+  guard(sel, f, null);
 });
-$('asOther').addEventListener('click', () => { const f = readForm(); if (f.amt > 0 && f.what) commit('other', f, 'midweek'); });
+$('asOther').addEventListener('click', () => { const f = readForm(); if (f.amt > 0 && f.what) guard('other', f, 'midweek'); });
 $('alertEdit').addEventListener('click', () => { hideAlert(); $('what').focus(); });
-$('what').addEventListener('input', () => { hint(); hideAlert(); });
+$('what').addEventListener('input', () => { hint(); hideAlert(); priceHint(); });
+$('amount').addEventListener('input', priceHint);
 $('amount').addEventListener('input', () => showFormMsg(''));
 let qWhat = '', qPay = false;
 const PRODUCE = ['Tomato','Potatoes','Banana','Pineapple','Cucumber','Green onion','Limes','Soursop','Cabbage','Carrot','Watermelon','Coconut','Onion','Apples','Other fruit or veg'];
@@ -1196,6 +1302,7 @@ $('date').value = ymd(new Date());
 renderQuick();
 render();
 hint();
+renderWho(); renderRcpt(); priceHint();
 connect();
 if ('serviceWorker' in navigator){
   const hadCtl = !!navigator.serviceWorker.controller; let reloaded = false;
