@@ -18,7 +18,7 @@ body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f);-webkit-text-
 h1,h2{margin:0;line-height:1.2}
 button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:3px solid var(--btn);outline-offset:2px}
-.wrap{max-width:640px;margin:0 auto;padding:14px 14px 56px}
+.wrap{max-width:640px;margin:0 auto;padding:14px 14px 92px}
 .top{display:flex;gap:8px;align-items:center;justify-content:space-between}
 h1{font-size:1.3rem;font-weight:800;letter-spacing:-.02em}
 .sub{margin:4px 0 0;color:var(--mute);font-size:.78rem}
@@ -37,6 +37,15 @@ h1{font-size:1.3rem;font-weight:800;letter-spacing:-.02em}
 .hrow .hin input{min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);font:inherit;font-size:.9rem;min-width:0}
 .hrow .hin button{min-height:40px;padding:0 16px;border-radius:8px;border:0;background:var(--btn);color:var(--btn-ink);font-weight:700}
 .sum{margin:12px 0 4px}
+.perday{margin:8px 0 0;font-size:.82rem;color:var(--mute);font-weight:600}
+.perday b{color:var(--ink)}
+.perday.neg{color:var(--over)}
+body[data-tab=add] [data-tab]:not([data-tab=add]):not(nav),body[data-tab=envelopes] [data-tab]:not([data-tab=envelopes]):not(nav),body[data-tab=history] [data-tab]:not([data-tab=history]):not(nav),body[data-tab=tools] [data-tab]:not([data-tab=tools]):not(nav){display:none}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabbar button{flex:1;border:0;background:none;color:var(--mute);font:inherit;font-size:.72rem;font-weight:700;min-height:56px;display:grid;place-items:center;align-content:center;gap:1px}
+.tabbar button i{font-style:normal;font-size:1.15rem;line-height:1}
+.tabbar button[aria-selected=true]{color:var(--btn);box-shadow:inset 0 3px 0 var(--btn)}
+#save{position:sticky;bottom:calc(66px + env(safe-area-inset-bottom));z-index:5;box-shadow:0 -6px 12px -6px color-mix(in srgb,var(--ink) 25%,transparent),0 3px 10px color-mix(in srgb,var(--ink) 18%,transparent)}
 .lt{margin:0;color:var(--mute);font-size:.92rem}
 .lt b{color:var(--ink);font-size:1.08rem;font-variant-numeric:tabular-nums}
 .lt b.neg{color:var(--over)}
@@ -198,10 +207,11 @@ textarea{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--li
 <section class="sum" aria-label="Month summary">
   <p class="lt">Left this month: <b id="sLeft">0.00</b> of <span id="sTotal">0.00</span></p>
   <div class="stack" id="stack" role="img" aria-label="Spending by envelope this month"></div>
+  <p class="perday" id="sDay" hidden></p>
   <p class="split" id="sSplit">Card 0.00 · Cash 0.00 · Off-plan 0.00</p>
 </section>
 
-<section aria-labelledby="envh">
+<section data-tab="envelopes" aria-labelledby="envh">
   <h2 id="envh">Envelopes</h2>
   <div class="tbl">
     <div class="th" aria-hidden="true"><span>Envelope</span><span>Budget</span><span>Spent</span><span>Left</span></div>
@@ -210,7 +220,7 @@ textarea{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--li
   <p class="note">Tap an envelope for its weekly cap, notes and cash count.</p>
 </section>
 
-<section aria-labelledby="addh">
+<section data-tab="add" aria-labelledby="addh">
   <h2 id="addh">Log a purchase</h2>
   <form id="f" class="form" autocomplete="off" novalidate>
     <div class="amt">
@@ -275,17 +285,17 @@ textarea{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--li
   </form>
 </section>
 
-<section aria-labelledby="histh">
+<section data-tab="history" aria-labelledby="histh">
   <h2 id="histh">History</h2>
   <div id="hist"></div>
 </section>
 
-<section class="hand" aria-labelledby="handh">
+<section class="hand" data-tab="envelopes" aria-labelledby="handh">
   <h2 id="handh">Money on hand</h2>
   <div id="hand"></div>
 </section>
 
-<section aria-labelledby="toolh">
+<section data-tab="tools" aria-labelledby="toolh">
   <h2 id="toolh">Tools</h2>
   <div class="tools">
     <div class="btns">
@@ -307,6 +317,12 @@ textarea{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--li
   </div>
 </section>
 </main>
+<nav class="tabbar" role="tablist" aria-label="Sections" data-tab="nav">
+  <button type="button" role="tab" data-go="add"><i>＋</i>Add</button>
+  <button type="button" role="tab" data-go="envelopes"><i>▦</i>Envelopes</button>
+  <button type="button" role="tab" data-go="history"><i>☰</i>History</button>
+  <button type="button" role="tab" data-go="tools"><i>⚙</i>Tools</button>
+</nav>
 
 <script src="config.js"></script>
 <script>
@@ -437,6 +453,12 @@ function renderSummary(c, total, spent, card, cash, off){
   const ln = $('sLeft');
   ln.textContent = left < 0 ? '-'+money(-left) : money(left);
   ln.classList.toggle('neg', left < 0);
+  const pd = $('sDay'), now0 = new Date();
+  if (ymd(view).slice(0,7) === ymd(now0).slice(0,7)){
+    const dim = new Date(now0.getFullYear(), now0.getMonth()+1, 0).getDate(), dl = dim - now0.getDate() + 1;
+    pd.hidden = false; pd.classList.toggle('neg', left <= 0);
+    pd.replaceChildren(...(left <= 0 ? [document.createTextNode(left < 0 ? 'Over by '+money(-left)+' with '+dl+(dl === 1 ? ' day' : ' days')+' left' : 'Spending money is used up with '+dl+(dl === 1 ? ' day' : ' days')+' left')] : [document.createTextNode('About '), el('b',{text:Math.round(left/dl)+' a day'}), document.createTextNode(' for the '+dl+(dl === 1 ? ' day' : ' days')+' left (including today)')]));
+  } else pd.hidden = true;
   $('sSplit').textContent = 'Spent '+money(spent)+' · Card '+money(card)+' · Cash '+money(cash)+' · Off-plan '+money(off);
   const segs = c.list.filter(e => !e.fixed).map(e => ({e, v:c.by[e.id].spent})).filter(s => s.v > 0);
   const base = Math.max(total, spent, 1);
@@ -670,7 +692,7 @@ function envRow(e, b, color){
       const tot = offs.reduce((s,x) => s + Number(x.amount), 0);
       kids.push(el('div',{class:'offline'},
         el('span',{}, 'Off-plan this week: ', el('b',{text:money(tot)}), ' · '+offs.length+(offs.length === 1 ? ' item' : ' items')),
-        el('button',{type:'button',text:'see Off-plan ›',onclick:ev => { ev.stopPropagation(); offFilter = nk; openWk[nk] = true; render(); const h = $('hist'); if (h) h.scrollIntoView({behavior:'smooth',block:'start'}); }})));
+        el('button',{type:'button',text:'see Off-plan ›',onclick:ev => { ev.stopPropagation(); offFilter = nk; openWk[nk] = true; setTab('history'); render(); const h = $('hist'); if (h) h.scrollIntoView({behavior:'smooth',block:'start'}); }})));
     }
   }
   return el('div',{class:'er', style:'--c:'+color}, kids);
@@ -689,6 +711,14 @@ function fmtDate(s){ return parse(s).toLocaleDateString('en-GB',{weekday:'short'
 let editDraft = null;
 const openWk = {};
 let offFilter = null;
+function setTab(t){
+  if (!['add','envelopes','history','tools'].includes(t)) t = 'add';
+  document.body.dataset.tab = t;
+  document.querySelectorAll('.tabbar button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.go === t)));
+  try { localStorage.setItem('last-tab', t); } catch(e){}
+}
+document.querySelectorAll('.tabbar button').forEach(b => b.addEventListener('click', () => { setTab(b.dataset.go); window.scrollTo(0,0); }));
+setTab((() => { try { return localStorage.getItem('last-tab'); } catch(e){ return 'add'; } })() || 'add');
 function editForm(c, x){
   const d = editDraft;
   const inp = (id, label, type, key, extra) => el('label',{}, label, el('input',Object.assign({id:'ed-'+id, type, value:d[key], oninput:ev => { d[key] = ev.target.value; }}, extra||{})));
