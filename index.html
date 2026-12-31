@@ -1095,7 +1095,7 @@ function renderTopup(){
     const c = topupCalc();
     b.hidden = false;
     const head = c.need > 0.004
-      ? el('div',{class:'tu'}, el('b',{text:'Put back '+money(c.need)+' XCD from the extra cash to the card'}), el('span',{text:' so it holds '+money(TOPUP_TARGET)+' XCD for the next wire (1,000 USD housing money minus January rent 1,335 and electricity 300).'}))
+      ? el('div',{class:'tu'}, el('b',{text:'Put back '+money(c.need)+' XCD in cash to the card'}), el('span',{text:' so it holds '+money(TOPUP_TARGET)+' XCD for the next wire (1,000 USD housing money minus January rent 1,335 and electricity 300). All grocery money is cash now, so whatever leaves the card is returned from the cash.'}))
       : el('div',{class:'tu'}, el('b',{text:'Nothing to put back'}), el('span',{text:' The card is '+money(-c.need)+' XCD above the '+money(TOPUP_TARGET)+' XCD wire reserve.'}));
     const kgLine = c.need > 0.004 && c.kg > 0.004 ? el('div',{class:'tu'}, el('b',{text:'Kindergarten money taken from the card: '+money(c.kg)+' XCD. It should be returned'}), el('span',{text:' (school refund or extra cash). The rest, '+money(c.need - c.kg)+' XCD, is the gap to the wire reserve.'})) : null;
     const inp = el('input',{type:'text',inputmode:'decimal',class:'tuin','aria-label':'Money on the card now',value:String(c.est),onchange:ev => {
