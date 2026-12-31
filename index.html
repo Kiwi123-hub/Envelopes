@@ -1079,12 +1079,13 @@ const TOPUP_KEY = 'topup-31dec-2026', TOPUP_TARGET = 1081.90, TOPUP_BASE = {v:96
 function topupBase(){ try { const j = JSON.parse(localStorage.getItem('topup-card') || 'null'); if (j && isFinite(j.v) && j.at) return j; } catch (e) {} return TOPUP_BASE; }
 function topupCalc(){
   const base = topupBase(); let spent = 0;
-  for (const x of allEntries()){ if (x.pay === 'card' && x.created && x.created > base.at && !['rent','electricity','wire','gym'].includes(x.env)) spent += Number(x.amount) || 0; }
+  for (const x of allEntries()){ if (x.pay === 'card' && x.created && x.created > base.at && !['rent','electricity','wire'].includes(x.env)) spent += Number(x.amount) || 0; }
   const est = r2(base.v - spent);
-  let kg = 0;
-  for (const x of allEntries()){ if (x.pay === 'card' && x.env === 'kindergarten' && x.created && x.created > TOPUP_BASE.at) kg += Number(x.amount) || 0; }
+  let kg = 0, gy = 0;
+  for (const x of allEntries()){ if (x.pay === 'card' && x.created && x.created > TOPUP_BASE.at){ if (x.env === 'kindergarten') kg += Number(x.amount) || 0; else if (x.env === 'gym') gy += Number(x.amount) || 0; } }
   const need = r2(TOPUP_TARGET - est);
-  return {est, need, base, kg: r2(Math.min(kg, Math.max(need, 0)))};
+  kg = r2(Math.min(kg, Math.max(need, 0))); gy = r2(Math.min(gy, Math.max(need - kg, 0)));
+  return {est, need, base, kg, gy};
 }
 function renderTopup(){
   let done = false; try { done = localStorage.getItem(TOPUP_KEY) === '1'; } catch (e) {}
@@ -1097,7 +1098,13 @@ function renderTopup(){
     const head = c.need > 0.004
       ? el('div',{class:'tu'}, el('b',{text:'Put back '+money(c.need)+' XCD in cash to the card'}), el('span',{text:' so it holds '+money(TOPUP_TARGET)+' XCD for the next wire (1,000 USD housing money minus January rent 1,335 and electricity 300). All grocery money is cash now, so whatever leaves the card is returned from the cash.'}))
       : el('div',{class:'tu'}, el('b',{text:'Nothing to put back'}), el('span',{text:' The card is '+money(-c.need)+' XCD above the '+money(TOPUP_TARGET)+' XCD wire reserve.'}));
-    const kgLine = c.need > 0.004 && c.kg > 0.004 ? el('div',{class:'tu'}, el('b',{text:'Kindergarten money taken from the card: '+money(c.kg)+' XCD. It should be returned'}), el('span',{text:' (school refund or extra cash). The rest, '+money(c.need - c.kg)+' XCD, is the gap to the wire reserve.'})) : null;
+    const items = [];
+    if (c.need > 0.004){
+      if (c.kg > 0.004) items.push(el('div',{}, 'Kindergarten taken from the card: ', el('b',{text:money(c.kg)+' XCD'}), ' (return it from the cash, or when the school refunds it)'));
+      if (c.gy > 0.004) items.push(el('div',{}, 'Gym taken from the card: ', el('b',{text:money(c.gy)+' XCD'}), ' (return it from the cash)'));
+      items.push(el('div',{}, 'Gap to the wire reserve: ', el('b',{text:money(c.need - c.kg - c.gy)+' XCD'})));
+    }
+    const kgLine = items.length > 1 ? el('div',{class:'tu'}, el('b',{text:'The count, put back in cash:'}), ...items, el('div',{}, 'Total: ', el('b',{text:money(c.need)+' XCD'}))) : null;
     const inp = el('input',{type:'text',inputmode:'decimal',class:'tuin','aria-label':'Money on the card now',value:String(c.est),onchange:ev => {
       const v = parseFloat(String(ev.target.value).replace(',', '.'));
       try { if (isFinite(v)) localStorage.setItem('topup-card', JSON.stringify({v:r2(v), at:new Date().toISOString()})); } catch (e) {}
