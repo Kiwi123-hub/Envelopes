@@ -382,7 +382,7 @@ const DEFAULTS = [
   {id:'rent', name:'Rent', monthly:1358.45, weekly:0, order:7, fixed:true, usd:500, hint:'500 USD a month.'},
   {id:'electricity', name:'Electricity', monthly:300, weekly:0, order:7.1, fixed:true, hint:'Budgeted 300. The real bill varies.'},
   {id:'wire', name:'Wire (savings)', monthly:9209.15, weekly:0, order:7.2, fixed:true, usd:3389.58, hint:'Sent every 2 months, commission paid by the sender. Freedom Bank divides it.'},
-  {id:'kindergarten', name:'Kindergarten', monthly:400, weekly:0, order:7.3, fixed:true, hint:'400 a month from January 2027 (200 before).'},
+  {id:'kindergarten', name:'Kindergarten', monthly:350, weekly:0, order:7.3, fixed:true, hint:'350 a month from January 2027 (200 before).'},
   {id:'other', name:'Other (off-plan)', monthly:0, weekly:0, order:6, offplan:true, hint:'Anything bought outside the rules. Name the item.'}
 ];
 const OK_MIDWEEK = /milk|bread|sugar|fruit|apple|banana|orange|lime|lemon|mango|grape|pear|melon|papaya|pineapple|ananas|guava|plum|berr|молок|хлеб|сахар|фрукт|яблок|банан|апельсин|лайм|груш|арбуз|ананас|булк/i;
@@ -1081,7 +1081,10 @@ function topupCalc(){
   const base = topupBase(); let spent = 0;
   for (const x of allEntries()){ if (x.pay === 'card' && x.created && x.created > base.at && !['rent','electricity','wire'].includes(x.env)) spent += Number(x.amount) || 0; }
   const est = r2(base.v - spent);
-  return {est, need: r2(TOPUP_TARGET - est), base};
+  let kg = 0;
+  for (const x of allEntries()){ if (x.pay === 'card' && x.env === 'kindergarten' && x.created && x.created > TOPUP_BASE.at) kg += Number(x.amount) || 0; }
+  const need = r2(TOPUP_TARGET - est);
+  return {est, need, base, kg: r2(Math.min(kg, Math.max(need, 0)))};
 }
 function renderTopup(){
   let done = false; try { done = localStorage.getItem(TOPUP_KEY) === '1'; } catch (e) {}
@@ -1094,11 +1097,12 @@ function renderTopup(){
     const head = c.need > 0.004
       ? el('div',{class:'tu'}, el('b',{text:'Put back '+money(c.need)+' XCD from the extra cash to the card'}), el('span',{text:' so it holds '+money(TOPUP_TARGET)+' XCD for the next wire (1,000 USD housing money minus January rent 1,335 and electricity 300).'}))
       : el('div',{class:'tu'}, el('b',{text:'Nothing to put back'}), el('span',{text:' The card is '+money(-c.need)+' XCD above the '+money(TOPUP_TARGET)+' XCD wire reserve.'}));
+    const kgLine = c.need > 0.004 && c.kg > 0.004 ? el('div',{class:'tu'}, el('b',{text:'Kindergarten money taken from the card: '+money(c.kg)+' XCD. It should be returned'}), el('span',{text:' (school refund or extra cash). The rest, '+money(c.need - c.kg)+' XCD, is the gap to the wire reserve.'})) : null;
     const inp = el('input',{type:'text',inputmode:'decimal',class:'tuin','aria-label':'Money on the card now',value:String(c.est),onchange:ev => {
       const v = parseFloat(String(ev.target.value).replace(',', '.'));
       try { if (isFinite(v)) localStorage.setItem('topup-card', JSON.stringify({v:r2(v), at:new Date().toISOString()})); } catch (e) {}
       renderTopup(); }});
-    b.replaceChildren(head,
+    b.replaceChildren(head, ...(kgLine ? [kgLine] : []),
       el('label',{class:'tur'}, el('span',{text:'On the card now (XCD)'}), inp),
       el('div',{class:'tun',text:'Estimate: 963.21 on 31 Dec 10:00 (after rent, electricity and pending items) minus card entries logged here since. Type the real balance to reset it.'}),
       el('button',{type:'button',class:'tub',text:'Done, I put it back',onclick:() => { try { localStorage.setItem(TOPUP_KEY, '1'); } catch (e) {} renderTopup(); }}));
@@ -1115,7 +1119,7 @@ function renderDue(){
   const tk = toEnd <= 7 ? nk : mk, tm = toEnd <= 7 ? nx : now;
   const items = [
     {env:'rent', text:'Rent, 500 USD', until:7},
-    {env:'kindergarten', text:'Kindergarten, about '+(tk >= '2027-01' ? 400 : 200), until:7},
+    {env:'kindergarten', text:'Kindergarten, about '+(tk >= '2027-01' ? 350 : 200), until:7},
     {env:'electricity', text:'Electricity, about 300', until:14},
     {env:'gym', text:'Gym, 400', until:7}
   ];
