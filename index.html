@@ -28,7 +28,7 @@ h1{font-size:1.3rem;font-weight:800;letter-spacing:-.02em}
 .status{margin:10px 0 0;padding:9px 12px;border-radius:8px;background:var(--head);border-left:4px solid var(--btn);font-size:.86rem}
 .link{border:0;background:none;color:var(--btn);text-decoration:underline;padding:0 2px;font-weight:700}
 .topup{margin:0 0 12px;padding:11px 13px;border:2px solid #d9a400;background:#fff3a8;color:#4a3800;border-radius:8px;font-size:.9rem;font-weight:800;display:grid;gap:8px}
-.topup[hidden]{display:none}.topup .tur{display:flex;gap:8px;align-items:center;justify-content:space-between;font-weight:800}.topup .tuin{width:130px;min-height:40px;padding:4px 10px;border:1px solid #d9a400;border-radius:8px;background:#fffdf0;color:#4a3800;font:inherit;font-weight:800;text-align:right}.topup .tr{display:flex;justify-content:space-between;gap:10px;font-weight:700}.topup .tt{border-top:1px solid #d9a400;padding-top:4px;font-weight:900}.topup .tun{font-size:.74rem;font-weight:600}.topup .tu b{font-weight:900}.topup .tu span{font-weight:700}
+.topup[hidden]{display:none}.topup .tur{display:flex;gap:8px;align-items:center;justify-content:space-between;font-weight:800}.topup .tuin{width:130px;min-height:40px;padding:4px 10px;border:1px solid #d9a400;border-radius:8px;background:#fffdf0;color:#4a3800;font:inherit;font-weight:800;text-align:right}.topup .tr{display:flex;justify-content:space-between;gap:10px;font-weight:700}.topup .tt{border-top:1px solid #d9a400;padding-top:4px;font-weight:900}.topup .tr2{display:flex;align-items:center;gap:8px}.topup .tr2 .tl{flex:1;font-weight:700}.topup .tui{width:78px;min-height:36px;padding:2px 8px;border:1px solid #d9a400;border-radius:8px;background:#fffdf0;color:#4a3800;font:inherit;font-weight:800;text-align:right}.topup .tlf{min-width:92px;text-align:right}.topup .tun{font-size:.74rem;font-weight:600}.topup .tu b{font-weight:900}.topup .tu span{font-weight:700}
 .topup .tub{justify-self:start;border:0;border-radius:8px;background:#4a3800;color:#fff;font:inherit;font-weight:800;font-size:.84rem;padding:8px 12px;min-height:40px;cursor:pointer}
 .duebox{margin:0 0 10px;padding:9px 12px;border-left:3px solid #e8943a;background:#fff4e5;border-radius:6px;font-size:.82rem;color:#7a4300}
 .duebox b{display:block;margin-bottom:2px}.duebox div+div{margin-top:2px}
@@ -1077,17 +1077,27 @@ $('dupYes').addEventListener('click', () => { const p = dupPending; dupPending =
 $('dupNo').addEventListener('click', () => { dupPending = null; $('dupAlert').hidden = true; });
 const TOPUP_KEY = 'topup-31dec-2026', TOPUP_TARGET = 1081.90, TOPUP_BASE = {v:963.21, at:'2026-12-31T14:00:00.000Z'};
 function topupBase(){ try { const j = JSON.parse(localStorage.getItem('topup-card') || 'null'); if (j && isFinite(j.v) && j.at) return j; } catch (e) {} return TOPUP_BASE; }
+function topupRet(){ try { const j = JSON.parse(localStorage.getItem('topup-ret') || '{}'); return j && typeof j === 'object' ? j : {}; } catch (e) { return {}; } }
 function topupCalc(){
   const base = topupBase(); let spent = 0;
   for (const x of allEntries()){ if (x.pay === 'card' && x.created && x.created > base.at && !['rent','electricity','wire'].includes(x.env)) spent += Number(x.amount) || 0; }
-  const est = r2(base.v - spent);
   const by = {};
-  for (const x of allEntries()){ if (x.pay === 'card' && x.created && x.created > TOPUP_BASE.at && !['rent','electricity','wire'].includes(x.env)) by[x.env] = r2((by[x.env] || 0) + (Number(x.amount) || 0)); }
+  for (const x of allEntries()){ if (x.pay === 'card' && x.created && x.created > base.at && !['rent','electricity','wire'].includes(x.env)) by[x.env] = r2((by[x.env] || 0) + (Number(x.amount) || 0)); }
   const names = {}; for (const e of envList()) names[e.id] = e.name;
-  const items = Object.keys(by).map(k => ({env:k, name:names[k] || k, amt:by[k]})).sort((u, v) => v.amt - u.amt);
-  const need = r2(TOPUP_TARGET - est);
+  const ret = topupRet();
+  const items = Object.keys(by).map(k => ({key:k, env:k, name:names[k] || k, amt:by[k], ret:Number(ret[k]) || 0})).sort((u, v) => v.amt - u.amt);
   const itemsTotal = r2(items.reduce((t, i) => t + i.amt, 0));
-  return {est, need, base, items, itemsTotal, rest: r2(need - itemsTotal)};
+  const need0 = r2(TOPUP_TARGET - r2(base.v - spent));
+  const rest0 = r2(need0 - itemsTotal);
+  const gap = {key:'gap', name:rest0 >= 0 ? 'Gap to the wire reserve' : 'Already put back', amt:Math.abs(rest0), ret:Number(ret.gap) || 0};
+  const retSum = r2(items.reduce((t, i) => t + i.ret, 0) + (rest0 >= 0 ? gap.ret : 0));
+  const est = r2(base.v - spent + retSum);
+  return {est, need: r2(TOPUP_TARGET - est), base, items, gap, rest0, retSum};
+}
+function topupSetRet(key, v){
+  const r = topupRet(); if (isFinite(v) && v > 0) r[key] = r2(v); else delete r[key];
+  try { localStorage.setItem('topup-ret', JSON.stringify(r)); } catch (e) {}
+  renderTopup();
 }
 function renderTopup(){
   let done = false; try { done = localStorage.getItem(TOPUP_KEY) === '1'; } catch (e) {}
@@ -1099,20 +1109,24 @@ function renderTopup(){
     b.hidden = false;
     const head = c.need > 0.004
       ? el('div',{class:'tu'}, el('b',{text:'Put back '+money(c.need)+' XCD in cash to the card'}), el('span',{text:' so it holds '+money(TOPUP_TARGET)+' XCD for the next wire (1,000 USD housing money minus January rent 1,335 and electricity 300). All grocery money is cash now, so whatever leaves the card is returned from the cash.'}))
-      : el('div',{class:'tu'}, el('b',{text:'Nothing to put back'}), el('span',{text:' The card is '+money(-c.need)+' XCD above the '+money(TOPUP_TARGET)+' XCD wire reserve.'}));
+      : el('div',{class:'tu'}, el('b',{text:'Nothing left to put back'}), el('span',{text:' The card is '+money(-c.need)+' XCD above the '+money(TOPUP_TARGET)+' XCD wire reserve.'}));
+    const row = (i, label) => el('div',{class:'tr2'},
+      el('span',{class:'tl', text:label+' '+money(i.amt)}),
+      el('input',{type:'text',inputmode:'decimal',class:'tui','aria-label':'Put back for '+label,placeholder:'0.00',value:i.ret ? String(i.ret) : '',onchange:ev => topupSetRet(i.key, parseFloat(String(ev.target.value).replace(',', '.')))}),
+      el('b',{class:'tlf', text:'left '+money(Math.max(r2(i.amt - i.ret), 0))}));
     const rows = [];
-    if (c.need > 0.004){
-      for (const i of c.items) rows.push(el('div',{class:'tr'}, el('span',{text:i.name+(i.env === 'kindergarten' ? ' (or from the school refund)' : '')}), el('b',{text:money(i.amt)+' XCD'})));
-      rows.push(el('div',{class:'tr'}, el('span',{text:c.rest >= 0 ? 'Gap to the wire reserve' : 'Already put back'}), el('b',{text:money(Math.abs(c.rest))+' XCD'})));
+    if (c.retSum > 0 || c.need > 0.004){
+      for (const i of c.items) rows.push(row(i, i.name+(i.env === 'kindergarten' ? ' (or school refund)' : '')));
+      if (c.rest0 > 0.004) rows.push(row(c.gap, c.gap.name));
     }
-    const kgLine = rows.length > 1 ? el('div',{class:'tu'}, el('b',{text:'Put back in cash, item by item:'}), ...rows, el('div',{class:'tr tt'}, el('span',{text:'Total'}), el('b',{text:money(c.need)+' XCD'}))) : null;
+    const list = rows.length ? el('div',{class:'tu'}, el('b',{text:'Put back in cash, item by item (type what you put back):'}), ...rows, el('div',{class:'tr tt'}, el('span',{text:'Total left'}), el('b',{text:money(Math.max(c.need, 0))+' XCD'}))) : null;
     const inp = el('input',{type:'text',inputmode:'decimal',class:'tuin','aria-label':'Money on the card now',value:String(c.est),onchange:ev => {
       const v = parseFloat(String(ev.target.value).replace(',', '.'));
-      try { if (isFinite(v)) localStorage.setItem('topup-card', JSON.stringify({v:r2(v), at:new Date().toISOString()})); } catch (e) {}
+      try { if (isFinite(v)){ localStorage.setItem('topup-card', JSON.stringify({v:r2(v), at:new Date().toISOString()})); localStorage.removeItem('topup-ret'); } } catch (e) {}
       renderTopup(); }});
-    b.replaceChildren(head, ...(kgLine ? [kgLine] : []),
+    b.replaceChildren(head, ...(list ? [list] : []),
       el('label',{class:'tur'}, el('span',{text:'On the card now (XCD)'}), inp),
-      el('div',{class:'tun',text:'Estimate: 963.21 on 31 Dec 10:00 (after rent, electricity and pending items) minus card entries logged here since. Type the real balance to reset it.'}),
+      el('div',{class:'tun',text:'Estimate: 963.21 on 31 Dec 10:00 (after rent, electricity and pending items) minus card entries logged here since, plus what you typed as put back. Typing the real balance here resets the put-back boxes.'}),
       el('button',{type:'button',class:'tub',text:'Done, I put it back',onclick:() => { try { localStorage.setItem(TOPUP_KEY, '1'); } catch (e) {} renderTopup(); }}));
   }
 }
