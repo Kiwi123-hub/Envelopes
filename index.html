@@ -27,15 +27,11 @@ h1{font-size:1.3rem;font-weight:800;letter-spacing:-.02em}
 .month button{width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-size:1.2rem;line-height:1;font-weight:700}
 .status{margin:10px 0 0;padding:9px 12px;border-radius:8px;background:var(--head);border-left:4px solid var(--btn);font-size:.86rem}
 .link{border:0;background:none;color:var(--btn);text-decoration:underline;padding:0 2px;font-weight:700}
+.topup{margin:0 0 12px;padding:11px 13px;border:2px solid #d9a400;background:#fff3a8;color:#4a3800;border-radius:8px;font-size:.9rem;font-weight:800;display:grid;gap:8px}
+.topup[hidden]{display:none}.topup .tur{display:flex;gap:8px;align-items:center;justify-content:space-between;font-weight:800}.topup .tuin{width:130px;min-height:40px;padding:4px 10px;border:1px solid #d9a400;border-radius:8px;background:#fffdf0;color:#4a3800;font:inherit;font-weight:800;text-align:right}.topup .tun{font-size:.74rem;font-weight:600}.topup .tu b{font-weight:900}.topup .tu span{font-weight:700}
+.topup .tub{justify-self:start;border:0;border-radius:8px;background:#4a3800;color:#fff;font:inherit;font-weight:800;font-size:.84rem;padding:8px 12px;min-height:40px;cursor:pointer}
 .duebox{margin:0 0 10px;padding:9px 12px;border-left:3px solid #e8943a;background:#fff4e5;border-radius:6px;font-size:.82rem;color:#7a4300}
 .duebox b{display:block;margin-bottom:2px}.duebox div+div{margin-top:2px}
-.rcpt{margin:0 0 10px}
-.rcpt .rbtn{border:0;background:none;color:#2a5bd7;font:inherit;font-weight:700;padding:0;cursor:pointer;font-size:.84rem}
-.rcpt .rbox{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--field)}
-.rcpt .rrow span:first-child{white-space:nowrap}
-.rcpt .rrow{display:flex;gap:8px;align-items:center;justify-content:space-between}
-.rcpt input{width:130px;min-height:40px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
-.rcpt .rl{font-weight:800;font-variant-numeric:tabular-nums}.rcpt .rl.ok{color:#1e7a46}.rcpt .rl.bad{color:var(--warn)}
 .where h3{margin:4px 0 6px;font-size:.95rem}
 .where table{width:100%;border-collapse:collapse;font-size:.82rem;font-variant-numeric:tabular-nums}
 .where th{text-align:right;font-weight:700;color:var(--mute);padding:3px 0 3px 8px;font-size:.72rem}
@@ -235,6 +231,7 @@ textarea{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--li
 
 <section data-tab="envelopes" aria-labelledby="envh">
   <h2 id="envh">Envelopes</h2>
+  <div class="topup" id="topupE" hidden></div>
   <div class="tbl">
     <div class="th" aria-hidden="true"><span>Envelope</span><span>Budget</span><span>Spent</span><span>Left</span></div>
     <div id="envs"></div>
@@ -245,7 +242,7 @@ textarea{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--li
 <section data-tab="add" aria-labelledby="addh">
   <h2 id="addh">Log a purchase</h2>
   <div class="duebox" id="dueBox" hidden></div>
-  <div class="rcpt" id="rcpt"></div>
+  <div class="topup" id="topupA" hidden></div>
   <form id="f" class="form" autocomplete="off" novalidate>
     <div class="amt">
       <div class="field">
@@ -559,7 +556,7 @@ function renderHand(c){
 }
 
 function render(){
-  try { renderDue(); renderWhere(); renderBkLine(); } catch (e) {}
+  try { renderDue(); renderTopup(); renderWhere(); renderBkLine(); } catch (e) {}
   const c = calc();
   $('mlabel').textContent = view.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
   const total = c.list.filter(e => !e.fixed).reduce((s,e) => s + (Number(e.monthly)||0), 0);
@@ -993,11 +990,10 @@ async function commit(env, f, flagFrom){
   const ww = sp.w + amount;
   if (!e.offplan && Number(e.monthly) > 0){ const left = e.monthly - mm; msg += left >= 0 ? ' '+money(left)+' left this month.' : ' Over by '+money(-left)+' this month.'; }
   if (Number(e.weekly) > 0) msg += ' This week '+money(ww)+' of '+money(e.weekly)+'.';
-  const inRc = !!rc; if (inRc){ rc.entered = r2(rc.entered + amount); saveRc(); }
-  setStatus(msg, {label:'Undo', fn: async () => { try { await deleteEntry(entry); if (inRc && rc){ rc.entered = r2(rc.entered - amount); saveRc(); } setStatus('Undone: '+money(amount)+' ('+(f.what || 'entry')+') removed.'); } catch (er) { setStatus("Couldn't undo it. Remove it from History."); } }});
+  setStatus(msg, {label:'Undo', fn: async () => { try { await deleteEntry(entry); setStatus('Undone: '+money(amount)+' ('+(f.what || 'entry')+') removed.'); } catch (er) { setStatus("Couldn't undo it. Remove it from History."); } }});
   $('amount').value = ''; $('what').value = ''; $('note').value = ''; $('recv').value = '';
-  if (!inRc){ dateTouched = false; $('date').value = ymd(new Date()); }
-  showFormMsg(''); hideAlert(); hint(); priceHint(); renderRcpt();
+  dateTouched = false; $('date').value = ymd(new Date());
+  showFormMsg(''); hideAlert(); hint(); priceHint();
   if (db) render();
   window.scrollTo({top:0, behavior:'smooth'});
 }
@@ -1079,26 +1075,34 @@ function guard(env, f, flag){
 }
 $('dupYes').addEventListener('click', () => { const p = dupPending; dupPending = null; $('dupAlert').hidden = true; if (p) commit(...p); });
 $('dupNo').addEventListener('click', () => { dupPending = null; $('dupAlert').hidden = true; });
-let rc = null; try { rc = JSON.parse(localStorage.getItem('rcpt') || 'null'); } catch (e) {}
-function saveRc(){ try { rc ? localStorage.setItem('rcpt', JSON.stringify(rc)) : localStorage.removeItem('rcpt'); } catch (e) {} renderRcpt(); }
-function renderRcpt(){
-  const b = $('rcpt');
-  if (b.contains(document.activeElement) && document.activeElement.id === 'rcTot') { const l = $('rcLine'); if (l) rcLine(l); return; }
-  if (!rc){ b.replaceChildren(el('button',{type:'button',class:'rbtn',text:'+ Receipt mode (check items against the total)',onclick:() => { rc = {total:0, entered:0}; saveRc(); setTimeout(() => $('rcTot') && $('rcTot').focus(), 30); }})); return; }
-  const line = el('span',{id:'rcLine',class:'rl'});
-  b.replaceChildren(el('div',{class:'rbox'},
-    el('div',{class:'rrow'}, el('span',{text:'Receipt total'}), el('input',{id:'rcTot',type:'text',inputmode:'decimal',placeholder:'0.00',value:rc.total ? String(rc.total) : '','aria-label':'Receipt total',oninput:ev => { rc.total = parseFloat(ev.target.value.replace(',', '.')) || 0; try { localStorage.setItem('rcpt', JSON.stringify(rc)); } catch (e) {} rcLine($('rcLine')); }})),
-    el('div',{class:'rrow'}, line, el('button',{type:'button',class:'rbtn',text:'Done',onclick:() => { const lf = r2(rc.total - rc.entered); const ok = !rc.total || Math.abs(lf) < 0.005; rc = null; saveRc(); setStatus(ok ? 'Receipt finished.' : 'Receipt closed with '+money(Math.abs(lf))+(lf > 0 ? ' not entered.' : ' over the total.')); }}))));
-  rcLine(line);
+const TOPUP_KEY = 'topup-31dec-2026', TOPUP_TARGET = 1081.90, TOPUP_BASE = {v:963.21, at:'2026-12-31T14:00:00.000Z'};
+function topupBase(){ try { const j = JSON.parse(localStorage.getItem('topup-card') || 'null'); if (j && isFinite(j.v) && j.at) return j; } catch (e) {} return TOPUP_BASE; }
+function topupCalc(){
+  const base = topupBase(); let spent = 0;
+  for (const x of allEntries()){ if (x.pay === 'card' && x.created && x.created > base.at && !['rent','electricity','wire'].includes(x.env)) spent += Number(x.amount) || 0; }
+  const est = r2(base.v - spent);
+  return {est, need: r2(TOPUP_TARGET - est), base};
 }
-function rcLine(l){
-  if (!l) return;
-  const left = r2(rc.total - rc.entered);
-  l.className = 'rl';
-  if (!rc.total){ l.textContent = 'Entered '+money(rc.entered)+'. Type the receipt total.'; return; }
-  if (Math.abs(left) < 0.005){ l.classList.add('ok'); l.textContent = 'Matches the receipt: '+money(rc.entered); }
-  else if (left > 0) l.textContent = 'Entered '+money(rc.entered)+' · still to enter '+money(left);
-  else { l.classList.add('bad'); l.textContent = 'Entered '+money(rc.entered)+' · '+money(-left)+' over the receipt'; }
+function renderTopup(){
+  let done = false; try { done = localStorage.getItem(TOPUP_KEY) === '1'; } catch (e) {}
+  for (const id of ['topupA','topupE']){
+    const b = $(id); if (!b) continue;
+    if (done){ b.hidden = true; b.replaceChildren(); continue; }
+    if (b.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') continue;
+    const c = topupCalc();
+    b.hidden = false;
+    const head = c.need > 0.004
+      ? el('div',{class:'tu'}, el('b',{text:'Put back '+money(c.need)+' XCD from the extra cash to the card'}), el('span',{text:' so it holds '+money(TOPUP_TARGET)+' XCD for the next wire (1,000 USD housing money minus January rent 1,335 and electricity 300).'}))
+      : el('div',{class:'tu'}, el('b',{text:'Nothing to put back'}), el('span',{text:' The card is '+money(-c.need)+' XCD above the '+money(TOPUP_TARGET)+' XCD wire reserve.'}));
+    const inp = el('input',{type:'text',inputmode:'decimal',class:'tuin','aria-label':'Money on the card now',value:String(c.est),onchange:ev => {
+      const v = parseFloat(String(ev.target.value).replace(',', '.'));
+      try { if (isFinite(v)) localStorage.setItem('topup-card', JSON.stringify({v:r2(v), at:new Date().toISOString()})); } catch (e) {}
+      renderTopup(); }});
+    b.replaceChildren(head,
+      el('label',{class:'tur'}, el('span',{text:'On the card now (XCD)'}), inp),
+      el('div',{class:'tun',text:'Estimate: 963.21 on 31 Dec 10:00 (after rent, electricity and pending items) minus card entries logged here since. Type the real balance to reset it.'}),
+      el('button',{type:'button',class:'tub',text:'Done, I put it back',onclick:() => { try { localStorage.setItem(TOPUP_KEY, '1'); } catch (e) {} renderTopup(); }}));
+  }
 }
 function renderDue(){
   const box = $('dueBox'), now = new Date(), day = now.getDate(), mk = ymd(now).slice(0,7);
@@ -1363,7 +1367,7 @@ $('date').value = ymd(new Date());
 renderQuick();
 render();
 hint();
-renderRcpt(); priceHint();
+renderTopup(); priceHint();
 connect();
 if ('serviceWorker' in navigator){
   const hadCtl = !!navigator.serviceWorker.controller; let reloaded = false;
