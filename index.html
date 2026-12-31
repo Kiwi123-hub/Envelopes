@@ -1079,7 +1079,7 @@ const TOPUP_KEY = 'topup-31dec-2026', TOPUP_TARGET = 1081.90, TOPUP_BASE = {v:96
 function topupBase(){ try { const j = JSON.parse(localStorage.getItem('topup-card') || 'null'); if (j && isFinite(j.v) && j.at) return j; } catch (e) {} return TOPUP_BASE; }
 function topupCalc(){
   const base = topupBase(); let spent = 0;
-  for (const x of allEntries()){ if (x.pay === 'card' && x.created && x.created > base.at && !['rent','electricity','wire'].includes(x.env)) spent += Number(x.amount) || 0; }
+  for (const x of allEntries()){ if (x.pay === 'card' && x.created && x.created > base.at && !['rent','electricity','wire','gym'].includes(x.env)) spent += Number(x.amount) || 0; }
   const est = r2(base.v - spent);
   let kg = 0;
   for (const x of allEntries()){ if (x.pay === 'card' && x.env === 'kindergarten' && x.created && x.created > TOPUP_BASE.at) kg += Number(x.amount) || 0; }
