@@ -1130,7 +1130,8 @@ function renderDue(){
     {env:'electricity', text:'Electricity, about 300', until:14},
     {env:'gym', text:'Gym, 400', until:7}
   ];
-  const due = items.filter(it => (toEnd <= 7 || day <= it.until) && !has(it.env, tk));
+  const wStart = ymd(new Date(now.getFullYear(), now.getMonth(), dim - 7)), early = env => toEnd <= 7 && all.some(x => x.env === env && x.date >= wStart);
+  const due = items.filter(it => (toEnd <= 7 || day <= it.until) && !has(it.env, tk) && !early(it.env));
   if (due.length) due.forEach(it => out.push(it.text+' for '+mn(tm)+(toEnd <= 7 ? ' ('+(toEnd+1)+(toEnd === 0 ? ' day' : ' days')+' left in '+mn(now)+')' : '')));
   const wires = all.filter(x => x.env === 'wire').map(x => x.date).sort();
   if (wires.length){
