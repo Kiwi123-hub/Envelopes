@@ -28,7 +28,7 @@ h1{font-size:1.3rem;font-weight:800;letter-spacing:-.02em}
 .status{margin:10px 0 0;padding:9px 12px;border-radius:8px;background:var(--head);border-left:4px solid var(--btn);font-size:.86rem}
 .link{border:0;background:none;color:var(--btn);text-decoration:underline;padding:0 2px;font-weight:700}
 .topup{margin:0 0 12px;padding:11px 13px;border:2px solid #d9a400;background:#fff3a8;color:#4a3800;border-radius:8px;font-size:.9rem;font-weight:800;display:grid;gap:8px}
-.topup[hidden]{display:none}.topup .tur{display:flex;gap:8px;align-items:center;justify-content:space-between;font-weight:800}.topup .tuin{width:130px;min-height:40px;padding:4px 10px;border:1px solid #d9a400;border-radius:8px;background:#fffdf0;color:#4a3800;font:inherit;font-weight:800;text-align:right}.topup .tun{font-size:.74rem;font-weight:600}.topup .tu b{font-weight:900}.topup .tu span{font-weight:700}
+.topup[hidden]{display:none}.topup .tur{display:flex;gap:8px;align-items:center;justify-content:space-between;font-weight:800}.topup .tuin{width:130px;min-height:40px;padding:4px 10px;border:1px solid #d9a400;border-radius:8px;background:#fffdf0;color:#4a3800;font:inherit;font-weight:800;text-align:right}.topup .tr{display:flex;justify-content:space-between;gap:10px;font-weight:700}.topup .tt{border-top:1px solid #d9a400;padding-top:4px;font-weight:900}.topup .tun{font-size:.74rem;font-weight:600}.topup .tu b{font-weight:900}.topup .tu span{font-weight:700}
 .topup .tub{justify-self:start;border:0;border-radius:8px;background:#4a3800;color:#fff;font:inherit;font-weight:800;font-size:.84rem;padding:8px 12px;min-height:40px;cursor:pointer}
 .duebox{margin:0 0 10px;padding:9px 12px;border-left:3px solid #e8943a;background:#fff4e5;border-radius:6px;font-size:.82rem;color:#7a4300}
 .duebox b{display:block;margin-bottom:2px}.duebox div+div{margin-top:2px}
@@ -1081,11 +1081,13 @@ function topupCalc(){
   const base = topupBase(); let spent = 0;
   for (const x of allEntries()){ if (x.pay === 'card' && x.created && x.created > base.at && !['rent','electricity','wire'].includes(x.env)) spent += Number(x.amount) || 0; }
   const est = r2(base.v - spent);
-  let kg = 0, gy = 0;
-  for (const x of allEntries()){ if (x.pay === 'card' && x.created && x.created > TOPUP_BASE.at){ if (x.env === 'kindergarten') kg += Number(x.amount) || 0; else if (x.env === 'gym') gy += Number(x.amount) || 0; } }
+  const by = {};
+  for (const x of allEntries()){ if (x.pay === 'card' && x.created && x.created > TOPUP_BASE.at && !['rent','electricity','wire'].includes(x.env)) by[x.env] = r2((by[x.env] || 0) + (Number(x.amount) || 0)); }
+  const names = {}; for (const e of envList()) names[e.id] = e.name;
+  const items = Object.keys(by).map(k => ({env:k, name:names[k] || k, amt:by[k]})).sort((u, v) => v.amt - u.amt);
   const need = r2(TOPUP_TARGET - est);
-  kg = r2(Math.min(kg, Math.max(need, 0))); gy = r2(Math.min(gy, Math.max(need - kg, 0)));
-  return {est, need, base, kg, gy};
+  const itemsTotal = r2(items.reduce((t, i) => t + i.amt, 0));
+  return {est, need, base, items, itemsTotal, rest: r2(need - itemsTotal)};
 }
 function renderTopup(){
   let done = false; try { done = localStorage.getItem(TOPUP_KEY) === '1'; } catch (e) {}
@@ -1098,13 +1100,12 @@ function renderTopup(){
     const head = c.need > 0.004
       ? el('div',{class:'tu'}, el('b',{text:'Put back '+money(c.need)+' XCD in cash to the card'}), el('span',{text:' so it holds '+money(TOPUP_TARGET)+' XCD for the next wire (1,000 USD housing money minus January rent 1,335 and electricity 300). All grocery money is cash now, so whatever leaves the card is returned from the cash.'}))
       : el('div',{class:'tu'}, el('b',{text:'Nothing to put back'}), el('span',{text:' The card is '+money(-c.need)+' XCD above the '+money(TOPUP_TARGET)+' XCD wire reserve.'}));
-    const items = [];
+    const rows = [];
     if (c.need > 0.004){
-      if (c.kg > 0.004) items.push(el('div',{}, 'Kindergarten taken from the card: ', el('b',{text:money(c.kg)+' XCD'}), ' (return it from the cash, or when the school refunds it)'));
-      if (c.gy > 0.004) items.push(el('div',{}, 'Gym taken from the card: ', el('b',{text:money(c.gy)+' XCD'}), ' (return it from the cash)'));
-      items.push(el('div',{}, 'Gap to the wire reserve: ', el('b',{text:money(c.need - c.kg - c.gy)+' XCD'})));
+      for (const i of c.items) rows.push(el('div',{class:'tr'}, el('span',{text:i.name+(i.env === 'kindergarten' ? ' (or from the school refund)' : '')}), el('b',{text:money(i.amt)+' XCD'})));
+      rows.push(el('div',{class:'tr'}, el('span',{text:c.rest >= 0 ? 'Gap to the wire reserve' : 'Already put back'}), el('b',{text:money(Math.abs(c.rest))+' XCD'})));
     }
-    const kgLine = items.length > 1 ? el('div',{class:'tu'}, el('b',{text:'The count, put back in cash:'}), ...items, el('div',{}, 'Total: ', el('b',{text:money(c.need)+' XCD'}))) : null;
+    const kgLine = rows.length > 1 ? el('div',{class:'tu'}, el('b',{text:'Put back in cash, item by item:'}), ...rows, el('div',{class:'tr tt'}, el('span',{text:'Total'}), el('b',{text:money(c.need)+' XCD'}))) : null;
     const inp = el('input',{type:'text',inputmode:'decimal',class:'tuin','aria-label':'Money on the card now',value:String(c.est),onchange:ev => {
       const v = parseFloat(String(ev.target.value).replace(',', '.'));
       try { if (isFinite(v)) localStorage.setItem('topup-card', JSON.stringify({v:r2(v), at:new Date().toISOString()})); } catch (e) {}
