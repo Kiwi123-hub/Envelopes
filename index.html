@@ -992,7 +992,7 @@ async function commit(env, f, flagFrom){
   if (Number(e.weekly) > 0) msg += ' This week '+money(ww)+' of '+money(e.weekly)+'.';
   setStatus(msg, {label:'Undo', fn: async () => { try { await deleteEntry(entry); setStatus('Undone: '+money(amount)+' ('+(f.what || 'entry')+') removed.'); } catch (er) { setStatus("Couldn't undo it. Remove it from History."); } }});
   $('amount').value = ''; $('what').value = ''; $('note').value = ''; $('recv').value = '';
-  dateTouched = false; $('date').value = ymd(new Date());
+  dateTouched = false; envManual = false; $('date').value = ymd(new Date());
   showFormMsg(''); hideAlert(); hint(); priceHint();
   if (db) render();
   window.scrollTo({top:0, behavior:'smooth'});
@@ -1176,7 +1176,7 @@ $('alertEdit').addEventListener('click', () => { hideAlert(); $('what').focus();
 $('what').addEventListener('input', () => { hint(); hideAlert(); priceHint(); });
 $('amount').addEventListener('input', priceHint);
 $('amount').addEventListener('input', () => showFormMsg(''));
-let qWhat = '', qPay = false;
+let qWhat = '', qPay = false, envManual = false;
 const PRODUCE = ['Tomato','Potatoes','Banana','Pineapple','Cucumber','Green onion','Limes','Soursop','Cabbage','Carrot','Watermelon','Coconut','Onion','Apples','Other fruit or veg'];
 let lastProd = null, qCur = false;
 function renderProduce(){
@@ -1208,14 +1208,15 @@ function renderEnvPick(){
   try { localStorage.setItem('last-env', sel); } catch (e) {}
   renderProduce(); syncFund();
   const list = envList();
-  $('envPick').replaceChildren(...list.map(x => el('button',{type:'button','aria-pressed':String(x.id === sel), style:'--c:'+colorOf(list, x.id), text:SHORT[x.id] || x.name, 'data-env':x.id, onclick:() => { sel = x.id; $('envSel').value = sel; renderEnvPick(); hint(); hideAlert(); showFormMsg(''); }})));
+  $('envPick').replaceChildren(...list.map(x => el('button',{type:'button','aria-pressed':String(x.id === sel), style:'--c:'+colorOf(list, x.id), text:SHORT[x.id] || x.name, 'data-env':x.id, onclick:() => { sel = x.id; envManual = true; $('envSel').value = sel; renderEnvPick(); hint(); hideAlert(); showFormMsg(''); }})));
 }
 function renderQuick(){
   const out = []; let grp = '';
   QUICK.forEach(q => {
     if (q.g !== grp){ grp = q.g; out.push(el('span',{class:'qg',text:grp})); }
     out.push(el('button',{type:'button', onclick:() => {
-    if (q.env && envList().some(e => e.id === q.env)){ sel = q.env; $('envSel').value = sel; }
+    const isStore = ['Roseau','Picard','Market'].includes(q.g);
+    if (q.env && envList().some(e => e.id === q.env) && !(isStore && envManual)){ sel = q.env; $('envSel').value = sel; if (!isStore) envManual = false; }
     renderEnvPick();
     $('where').value = q.where || '';
     if (qWhat && $('what').value === qWhat) $('what').value = '';
