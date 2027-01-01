@@ -1075,7 +1075,7 @@ function guard(env, f, flag){
 }
 $('dupYes').addEventListener('click', () => { const p = dupPending; dupPending = null; $('dupAlert').hidden = true; if (p) commit(...p); });
 $('dupNo').addEventListener('click', () => { dupPending = null; $('dupAlert').hidden = true; });
-const TOPUP_KEY = 'topup-31dec-2026', TOPUP_TARGET = 1081.90, TOPUP_BASE = {v:963.21, at:'2026-12-31T14:00:00.000Z'};
+const TOPUP_KEY = 'topup-31dec-2026', TOPUP_TARGET = 1081.90, TOPUP_BASE = {v:971.41, at:'2026-12-31T14:00:00.000Z'};
 function topupBase(){ try { const j = JSON.parse(localStorage.getItem('topup-card') || 'null'); if (j && isFinite(j.v) && j.at) return j; } catch (e) {} return TOPUP_BASE; }
 function topupRet(){ try { const j = JSON.parse(localStorage.getItem('topup-ret') || '{}'); return j && typeof j === 'object' ? j : {}; } catch (e) { return {}; } }
 function topupCalc(){
@@ -1126,7 +1126,7 @@ function renderTopup(){
       renderTopup(); }});
     b.replaceChildren(head, ...(list ? [list] : []),
       el('label',{class:'tur'}, el('span',{text:'On the card now (XCD)'}), inp),
-      el('div',{class:'tun',text:'Estimate: 963.21 on 31 Dec 10:00 (after rent, electricity and pending items) minus card entries logged here since, plus what you typed as put back. Typing the real balance here resets the put-back boxes.'}),
+      el('div',{class:'tun',text:'Estimate: the bank available balance of 156.91 on 1 Jan 11:15 (pending items included) minus card entries logged here since, plus what you typed as put back. Typing the real balance here resets the put-back boxes.'}),
       el('button',{type:'button',class:'tub',text:'Done, I put it back',onclick:() => { try { localStorage.setItem(TOPUP_KEY, '1'); } catch (e) {} renderTopup(); }}));
   }
 }
