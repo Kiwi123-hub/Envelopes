@@ -122,6 +122,8 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:6px;min-width:0}
 .qp{display:flex;flex-wrap:wrap;gap:6px}
 .qp button{min-height:34px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--field);font-size:.82rem;font-weight:700}
 .qp button:active{background:var(--head)}
+body[data-tab=add] .top,body[data-tab=add] .sub,body[data-tab=add] .sum{display:none}
+#quick button[aria-pressed=true]{background:var(--e2);border-color:var(--e2)}
 .qg{flex-basis:100%;margin-top:4px;font-size:.68rem;font-weight:800;color:var(--mute);letter-spacing:.05em;text-transform:uppercase}
 .qg:first-child{margin-top:0}
 .phead{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -241,7 +243,6 @@ textarea{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--li
 
 <section data-tab="add" aria-labelledby="addh">
   <h2 id="addh">Log a purchase</h2>
-  <div class="duebox" id="dueBox" hidden></div>
   <div class="topup" id="topupA" hidden></div>
   <form id="f" class="form" autocomplete="off" novalidate>
     <div class="amt">
@@ -385,7 +386,9 @@ const DEFAULTS = [
   {id:'kindergarten', name:'Kindergarten', monthly:350, weekly:0, order:7.3, fixed:true, hint:'350 a month from January 2027 (200 before).'},
   {id:'other', name:'Other (off-plan)', monthly:0, weekly:0, order:6, offplan:true, hint:'Anything bought outside the rules. Name the item.'}
 ];
-const OK_MIDWEEK = /milk|bread|sugar|fruit|apple|banana|orange|lime|lemon|mango|grape|pear|melon|papaya|pineapple|ananas|guava|plum|berr|молок|хлеб|сахар|фрукт|яблок|банан|апельсин|лайм|груш|арбуз|ананас|булк/i;
+const OK_MIDWEEK = /milk|bread|sugar|fruit|apple|banana|orange|lime|lemon|mango|grape|pear|melon|papaya|pineapple|ananas|guava|plum|berr|молок|хлеб|сахар|фрукт|яблок|банан|апельсин|лайм|груш|арбуз|ананас|булк|soursop|tangerine|mandarin|cherr|kiwi|peach|coconut|passion|sapodilla|fig\b|dates?\b|avocado/i;
+const NOT_MIDWEEK = /chocolate|cookie|cake|biscuit|juice|candy|sweet|chips|snack|ice cream|nutella|jam\b|syrup|soda|coke|fanta/i;
+const okMidweek = w => OK_MIDWEEK.test(w) && !NOT_MIDWEEK.test(w);
 const GROCERY_ENVS = ['roseau','market','midweek'];
 const QUICK = [
   {g:'Roseau', t:'Best Price', env:'roseau', where:'Best Price (Roseau)'},
@@ -556,7 +559,7 @@ function renderHand(c){
 }
 
 function render(){
-  try { renderDue(); renderTopup(); renderWhere(); renderBkLine(); } catch (e) {}
+  try { renderTopup(); renderWhere(); renderBkLine(); } catch (e) {}
   const c = calc();
   $('mlabel').textContent = view.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
   const total = c.list.filter(e => !e.fixed).reduce((s,e) => s + (Number(e.monthly)||0), 0);
@@ -586,7 +589,7 @@ function hint(){
   const h = $('ruleHint');
   if (sel !== 'midweek'){ h.hidden = true; return; }
   const w = $('what').value.trim();
-  const bad = w && !OK_MIDWEEK.test(w);
+  const bad = w && !okMidweek(w);
   h.hidden = false;
   h.classList.toggle('bad', !!bad);
   h.textContent = bad ? "That doesn't look like milk, bread, sugar or fruit. Saving it will file it under Other (off-plan)." : 'Midweek store allows only milk, bread, sugar and fruit. Name the item.';
@@ -993,7 +996,9 @@ async function commit(env, f, flagFrom){
   setStatus(msg, {label:'Undo', fn: async () => { try { await deleteEntry(entry); setStatus('Undone: '+money(amount)+' ('+(f.what || 'entry')+') removed.'); } catch (er) { setStatus("Couldn't undo it. Remove it from History."); } }});
   $('amount').value = ''; $('what').value = ''; $('note').value = ''; $('recv').value = '';
   dateTouched = false; envManual = false; $('date').value = ymd(new Date());
-  showFormMsg(''); hideAlert(); hint(); priceHint();
+  $('pw').value = ''; lastProd = null; qWhat = ''; document.querySelectorAll('#prodPick button[data-on]').forEach(b => b.removeAttribute('data-on'));
+  if (qCur){ setCur('XCD'); qCur = false; }
+  markQuick(); showFormMsg(''); hideAlert(); hint(); priceHint();
   if (db) render();
   window.scrollTo({top:0, behavior:'smooth'});
 }
@@ -1130,40 +1135,13 @@ function renderTopup(){
       el('button',{type:'button',class:'tub',text:'Done, I put it back',onclick:() => { try { localStorage.setItem(TOPUP_KEY, '1'); } catch (e) {} renderTopup(); }}));
   }
 }
-function renderDue(){
-  const box = $('dueBox'), now = new Date(), day = now.getDate(), mk = ymd(now).slice(0,7);
-  const nx = new Date(now.getFullYear(), now.getMonth()+1, 1), nk = ymd(nx).slice(0,7);
-  const dim = new Date(now.getFullYear(), now.getMonth()+1, 0).getDate(), toEnd = dim - day;
-  const all = allEntries(), has = (env, m) => all.some(x => x.env === env && x.date.startsWith(m));
-  const mn = d => d.toLocaleDateString('en-GB',{month:'long'});
-  const out = [];
-  // Monthly fixed payments: shown for the coming month in the last 7 days of a month, and for the current month until day 7 (electricity until day 14).
-  const tk = toEnd <= 7 ? nk : mk, tm = toEnd <= 7 ? nx : now;
-  const items = [
-    {env:'rent', text:'Rent, 500 USD', until:7},
-    {env:'kindergarten', text:'Kindergarten, about '+(tk >= '2027-01' ? 350 : 200), until:7},
-    {env:'electricity', text:'Electricity, about 300', until:14},
-    {env:'gym', text:'Gym, 400', until:7}
-  ];
-  const wStart = ymd(new Date(now.getFullYear(), now.getMonth(), dim - 7)), early = env => toEnd <= 7 && all.some(x => x.env === env && x.date >= wStart);
-  const due = items.filter(it => (toEnd <= 7 || day <= it.until) && !has(it.env, tk) && !early(it.env));
-  if (due.length) due.forEach(it => out.push(it.text+' for '+mn(tm)+(toEnd <= 7 ? ' ('+(toEnd+1)+(toEnd === 0 ? ' day' : ' days')+' left in '+mn(now)+')' : '')));
-  const wires = all.filter(x => x.env === 'wire').map(x => x.date).sort();
-  if (wires.length){
-    const l = parse(wires[wires.length-1]), wd = new Date(l.getFullYear(), l.getMonth()+2, 1), dk = ymd(wd).slice(0,7);
-    if ((mk === dk && day >= 20) || mk > dk) out.push('Wire to Freedom is due about 25 '+mn(wd));
-  }
-  box.hidden = !out.length;
-  box.replaceChildren(...(out.length ? [el('b',{text:'Due soon'}), ...out.map(t => el('div',{text:t}))] : []));
-}
-
 $('f').addEventListener('submit', ev => {
   ev.preventDefault();
   hideAlert(); showFormMsg('');
   const f = readForm();
   if (!(f.amt > 0)){ showFormMsg('Enter an amount above 0.'); $('amount').focus(); return; }
   if (!f.what && sel !== 'kgtrips'){ showFormMsg('Write what you bought.'); $('what').focus(); return; }
-  if (sel === 'midweek' && !OK_MIDWEEK.test(f.what)){
+  if (sel === 'midweek' && !okMidweek(f.what)){
     $('alertText').textContent = '"'+f.what+'" is not milk, bread, sugar or fruit, so it does not belong to the midweek store. Save it under Other (off-plan) with the item named?';
     $('alert').hidden = false;
     $('asOther').focus();
@@ -1183,7 +1161,8 @@ function renderProduce(){
   const box = $('produce'); box.hidden = sel !== 'market';
   if (box.hidden || $('prodPick').children.length) return;
   $('prodPick').replaceChildren(...PRODUCE.map(n => el('button',{type:'button', text:n, onclick:ev => {
-    const w = $('pw').value.trim().replace(',', '.');
+    let w = $('pw').value.trim().replace(',', '.');
+    if (lastProd && lastProd.live) w = '';
     const part = n + (w && parseFloat(w) > 0 ? ' ('+w+' lb)' : '');
     let cur = $('what').value.trim();
     if (cur && cur === qWhat) { cur = ''; qWhat = ''; }
@@ -1221,27 +1200,33 @@ function renderQuick(){
     $('where').value = q.where || '';
     if (qWhat && $('what').value === qWhat) $('what').value = '';
     if (q.what){ $('what').value = q.what; qWhat = q.what; } else qWhat = '';
-    if (q.pay){ setPay(q.pay); qPay = true; } else if (qPay){ setPay('card'); qPay = false; }
+    if (q.pay) setPay(q.pay);
     if (q.cur){ setCur(q.cur); qCur = true; } else if (qCur){ setCur('XCD'); qCur = false; }
     const qa = typeof q.amt === 'function' ? q.amt() : q.amt;
     if (qa) $('amount').value = qa;
-    hint(); hideAlert(); showFormMsg('');
+    markQuick(); hint(); hideAlert(); showFormMsg('');
     ($('amount').value ? $('what') : $('amount')).focus();
   }}, q.t));
   });
   $('quick').replaceChildren(...out);
-  renderEnvPick();
+  renderEnvPick(); markQuick();
+}
+function markQuick(){
+  const w = $('where').value.trim();
+  const bs = [...$('quick').querySelectorAll('button')];
+  QUICK.forEach((q, i) => { if (bs[i]) bs[i].setAttribute('aria-pressed', String(!!q.where && q.where === w)); });
 }
 $('envSel').addEventListener('change', ev => { sel = ev.target.value; hint(); hideAlert(); });
 
 function setCur(c){ cur = c; $('curXCD').setAttribute('aria-pressed', String(c === 'XCD')); $('curUSD').setAttribute('aria-pressed', String(c === 'USD')); }
-function setPay(p){ pay = p; $('payCard').setAttribute('aria-pressed', String(p === 'card')); $('payCash').setAttribute('aria-pressed', String(p === 'cash')); $('payFund').setAttribute('aria-pressed', String(p === 'fund')); }
+function setPay(p){ pay = p; if (p === 'card' || p === 'cash'){ try { localStorage.setItem('last-pay', p); } catch (e) {} } $('payCard').setAttribute('aria-pressed', String(p === 'card')); $('payCash').setAttribute('aria-pressed', String(p === 'cash')); $('payFund').setAttribute('aria-pressed', String(p === 'fund')); }
 $('payFund').addEventListener('click', () => setPay('fund'));
 function syncFund(){ $('recvWrap').hidden = sel !== 'wire'; const k = sel === 'kindergarten'; $('payFund').hidden = !k; if (!k && pay === 'fund') setPay('card'); }
 $('curXCD').addEventListener('click', () => setCur('XCD'));
 $('curUSD').addEventListener('click', () => setCur('USD'));
 $('payCard').addEventListener('click', () => setPay('card'));
 $('payCash').addEventListener('click', () => setPay('cash'));
+try { const lp = localStorage.getItem('last-pay'); if (lp === 'cash' || lp === 'card') setPay(lp); } catch (e) {}
 $('date').addEventListener('input', () => { dateTouched = true; });
 $('date').addEventListener('focus', () => { if (!dateTouched) $('date').value = ymd(new Date()); });
 $('prev').addEventListener('click', () => { view = new Date(view.getFullYear(), view.getMonth()-1, 1); render(); });
